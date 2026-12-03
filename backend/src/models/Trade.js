@@ -9,6 +9,7 @@ exports.Purchase = model(
   new Schema(
     {
       number: { type: String, unique: true },
+      idempotencyKey: { type: String, unique: true, sparse: true, select: false },
       supplier: { ...ref("Supplier"), required: true },
       date: { type: Date, default: Date.now },
       lines: [
@@ -41,6 +42,7 @@ exports.Sale = model(
   new Schema(
     {
       invoice: { type: String, unique: true },
+      idempotencyKey: { type: String, unique: true, sparse: true, select: false },
       date: { type: Date, default: Date.now },
       customer: ref("Customer"),
       customerName: String,
@@ -70,6 +72,12 @@ exports.Sale = model(
 exports.Account = model(
   "Account",
   new Schema({
+    idempotencyKey: {
+      type: String,
+      unique: true,
+      sparse: true,
+      select: false,
+    },
     name: { type: String, unique: true },
     type: String,
     opening: { type: Number, default: 0 },
@@ -97,6 +105,12 @@ exports.Loan = model(
   "Loan",
   new Schema(
     {
+      idempotencyKey: {
+        type: String,
+        unique: true,
+        sparse: true,
+        select: false,
+      },
       direction: { type: String, enum: ["borrowed", "lent"], required: true },
       party: { type: String, required: true, trim: true },
       principal: { type: Number, required: true, min: 1 },

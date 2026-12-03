@@ -74,12 +74,19 @@ r.post(
   "/",
   adminOnly,
   wrap(async (req, res) => {
+    const key = z.string().uuid().optional().parse(req.headers["idempotency-key"]);
+    if (key) {
+      const prior = await Product.findOne({ idempotencyKey: key });
+      if (prior) return res.status(201).json(prior);
+    }
     const data = body.parse(req.body);
     if (data.minStock === undefined) {
       const settings = await Settings.findById("main").lean();
       data.minStock = settings?.lowStockDefault ?? 5;
     }
-    res.status(201).json(await Product.create(data));
+    res
+      .status(201)
+      .json(await Product.create({ ...data, idempotencyKey: key }));
   }),
 );
 r.put(

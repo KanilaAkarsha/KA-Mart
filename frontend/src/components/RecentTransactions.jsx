@@ -152,7 +152,7 @@ export default function RecentTransactions({
               )}
               {transaction.accountChanges && (
                 <div className="mt-2 text-xs text-slate-600">
-                  <span className="font-medium">Account balance change: </span>
+                  <span className="font-medium">Actual account movement: </span>
                   {transaction.accountChanges.length ? (
                     transaction.accountChanges.map((change, changeIndex) => (
                       <span key={`${change.account}-${changeIndex}`}>
@@ -172,7 +172,7 @@ export default function RecentTransactions({
                     ))
                   ) : (
                     <span className="text-slate-400">
-                      No account movement recorded
+                      No money moved through an account
                     </span>
                   )}
                 </div>

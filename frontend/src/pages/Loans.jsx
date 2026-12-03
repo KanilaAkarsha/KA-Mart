@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import api, { errMsg } from "../api";
 import { rs, toMinor, ymd } from "../utils";
 
@@ -14,6 +14,9 @@ export default function Loans() {
   });
   const [payment, setPayment] = useState(null);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const loanKey = useRef(crypto.randomUUID());
   const load = () =>
     Promise.all([api.get("/loans"), api.get("/accounts")]).then(([l, a]) => {
       setLoans(l.data);
@@ -24,31 +27,52 @@ export default function Loans() {
   }, []);
   const save = async (e) => {
     e.preventDefault();
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
     try {
-      await api.post("/loans", {
-        ...form,
-        direction: tab,
-        principal: toMinor(form.principal),
-      });
+      await api.post(
+        "/loans",
+        {
+          ...form,
+          direction: tab,
+          principal: toMinor(form.principal),
+        },
+        { headers: { "Idempotency-Key": loanKey.current } },
+      );
       setForm({ party: "", principal: "", account: "", notes: "" });
+      loanKey.current = crypto.randomUUID();
       setError("");
       load();
     } catch (x) {
       setError(errMsg(x));
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
   const pay = async (e) => {
     e.preventDefault();
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
     try {
-      await api.post(`/loans/${payment.loan._id}/payments`, {
-        amount: toMinor(payment.amount),
-        account: payment.account,
-      });
+      await api.post(
+        `/loans/${payment.loan._id}/payments`,
+        {
+          amount: toMinor(payment.amount),
+          account: payment.account,
+        },
+        { headers: { "Idempotency-Key": payment.key } },
+      );
       setPayment(null);
       setError("");
       load();
     } catch (x) {
       setError(errMsg(x));
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
   const rows = loans.filter((x) => x.direction === tab);
@@ -110,8 +134,8 @@ export default function Loans() {
             ))}
           </select>
         </label>
-        <button className="btn">
-          Record {tab === "borrowed" ? "borrowing" : "loan"}
+        <button className="btn" disabled={saving}>
+          {saving ? "Saving…" : `Record ${tab === "borrowed" ? "borrowing" : "loan"}`}
         </button>
         <label className="block sm:col-span-4">
           <span className="lbl">Notes</span>
@@ -166,6 +190,7 @@ export default function Loans() {
                             loan: x,
                             amount: "",
                             account: x.account,
+                            key: crypto.randomUUID(),
                           })
                         }
                       >
@@ -232,7 +257,9 @@ export default function Loans() {
               >
                 Cancel
               </button>
-              <button className="btn">Save payment</button>
+              <button className="btn" disabled={saving}>
+                {saving ? "Saving…" : "Save payment"}
+              </button>
             </div>
           </form>
         </div>

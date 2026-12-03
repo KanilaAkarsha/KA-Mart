@@ -1,6 +1,12 @@
 const { Schema, model } = require("mongoose");
 const P = new Schema(
   {
+    idempotencyKey: {
+      type: String,
+      unique: true,
+      sparse: true,
+      select: false,
+    },
     name: { type: String, required: true, trim: true },
     sku: { type: String, required: true, unique: true },
     category: String,

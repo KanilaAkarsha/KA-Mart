@@ -95,6 +95,7 @@ const recentTransactions = ({
     ...ledger
       .filter(
         (entry) =>
+          !entry.reversed &&
           !(
             (entry.type === "sale_receipt" ||
               entry.type === "customer_payment") &&

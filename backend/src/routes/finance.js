@@ -21,7 +21,8 @@ const { inTx } = require("../services/tx");
 const wrap = (f) => (q, s, n) => f(q, s, n).catch(n);
 const id = z.string().length(24);
 const amt = z.number().int().positive();
-const key = (q) => q.headers["idempotency-key"];
+const key = (q) =>
+  z.string().uuid().optional().parse(q.headers["idempotency-key"]);
 r.get(
   "/accounts",
   wrap(async (req, res) => {
@@ -43,19 +44,27 @@ r.get(
 );
 r.post(
   "/accounts",
-  wrap(async (req, res) =>
-    res.status(201).json(
-      await Account.create(
-        z
+  wrap(async (req, res) => {
+    const operationKey = key(req);
+    if (operationKey) {
+      const prior = await Account.findOne({
+        idempotencyKey: operationKey,
+      });
+      if (prior) return res.status(201).json(prior);
+    }
+    return res.status(201).json(
+      await Account.create({
+        ...z
           .object({
             name: z.string().min(1),
             type: z.enum(["cash", "bank", "mobile", "other"]),
             opening: z.number().int().default(0),
           })
           .parse(req.body),
-      ),
-    ),
-  ),
+        idempotencyKey: operationKey,
+      }),
+    );
+  }),
 );
 r.delete(
   "/accounts/:id([0-9a-f]{24})",
@@ -122,9 +131,19 @@ r.post(
         notes: z.string().max(500).optional(),
       })
       .parse(req.body);
+    const operationKey = key(req);
     return res.status(201).json(
       await inTx(async (s) => {
-        const [loan] = await Loan.create([body], { session: s });
+        if (operationKey) {
+          const prior = await Loan.findOne({
+            idempotencyKey: operationKey,
+          }).session(s);
+          if (prior) return prior;
+        }
+        const [loan] = await Loan.create(
+          [{ ...body, idempotencyKey: operationKey }],
+          { session: s },
+        );
         await Ledger.create(
           [
             {
@@ -155,6 +174,13 @@ r.post(
       .parse(req.body);
     return res.json(
       await inTx(async (s) => {
+        const operationKey = key(req);
+        if (operationKey) {
+          const prior = await Ledger.findOne({
+            key: `loanpay:${operationKey}`,
+          }).session(s);
+          if (prior) return Loan.findById(req.params.id).session(s);
+        }
         const loan = await Loan.findById(req.params.id).session(s);
         if (!loan || loan.status === "settled")
           throw new Error("Loan is already settled or not found");
@@ -171,6 +197,7 @@ r.post(
               amount,
               ref: String(loan._id),
               date,
+              key: operationKey && `loanpay:${operationKey}`,
             },
           ],
           { session: s },

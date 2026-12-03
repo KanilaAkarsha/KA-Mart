@@ -1,18 +1,28 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import api, { errMsg } from "../api";
+import { notifyAuthChange } from "../utils";
 import BrandLogo from "../components/BrandLogo";
 export default function Login() {
   const [f, set] = useState({ email: "", password: "" });
   const [err, setErr] = useState("");
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
   const submit = async (e) => {
     e.preventDefault();
+    if (loading) return;
+    setLoading(true);
+    setErr("");
     try {
       const r = await api.post("/auth/login", f);
       localStorage.setItem("kam_token", r.data.token);
       localStorage.setItem("kam_user", JSON.stringify(r.data.user));
-      window.location.assign("/");
+      notifyAuthChange();
+      navigate("/", { replace: true });
     } catch (x) {
       setErr(errMsg(x));
+    } finally {
+      setLoading(false);
     }
   };
   return (
@@ -38,7 +48,13 @@ export default function Login() {
           onChange={(e) => set({ ...f, password: e.target.value })}
           required
         />
-        <button className="btn w-full justify-center">Sign in</button>
+        <button
+          className="btn w-full justify-center"
+          disabled={loading}
+          aria-busy={loading}
+        >
+          {loading ? "Signing in…" : "Sign in"}
+        </button>
       </form>
     </div>
   );

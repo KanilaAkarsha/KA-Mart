@@ -3,6 +3,10 @@ const Product = require("../models/Product");
 const { landedPurchase } = require("../lib/costing");
 const { inTx, nextNo, payStatus } = require("./tx");
 exports.createPurchase = async (b, o = {}) => {
+  if (o.key) {
+    const prior = await Purchase.findOne({ idempotencyKey: o.key });
+    if (prior) return prior;
+  }
   if (b.billNumber && !b.allowDuplicate) {
     const dup = await Purchase.findOne({
       supplier: b.supplier,
@@ -21,6 +25,10 @@ exports.createPurchase = async (b, o = {}) => {
 };
 const create = (b, { key } = {}) =>
   inTx(async (s) => {
+    if (key) {
+      const prior = await Purchase.findOne({ idempotencyKey: key }).session(s);
+      if (prior) return prior;
+    }
     const calc = landedPurchase({
       lines: b.lines,
       discount: b.discount,
@@ -32,6 +40,7 @@ const create = (b, { key } = {}) =>
         {
           ...b,
           number,
+          idempotencyKey: key,
           subtotal: calc.subtotal,
           total: calc.total,
           paid: b.paid || 0,

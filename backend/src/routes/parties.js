@@ -35,9 +35,16 @@ function crud(Model, kind) {
   );
   r.post(
     "/",
-    wrap(async (req, res) =>
-      res.status(201).json(await Model.create(body.parse(req.body))),
-    ),
+    wrap(async (req, res) => {
+      const key = z.string().uuid().optional().parse(req.headers["idempotency-key"]);
+      if (key) {
+        const prior = await Model.findOne({ idempotencyKey: key });
+        if (prior) return res.status(201).json(prior);
+      }
+      res
+        .status(201)
+        .json(await Model.create({ ...body.parse(req.body), idempotencyKey: key }));
+    }),
   );
   r.put(
     "/:id",

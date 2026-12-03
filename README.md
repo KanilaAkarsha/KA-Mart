@@ -16,7 +16,7 @@ Backend (Express + MongoDB) in `backend/`. Money is integer minor units (Rs. 1 =
 
 ## Accounting rules
 
-Weighted-average costing; purchase transport/other costs are capitalised into inventory, not expenses. COGS = cost of goods actually sold. Transfers and owner money never affect profit. Payments carry an `Idempotency-Key` header to prevent duplicates. Ledger is append-only; corrections are offsetting entries. Dashboard/P&L: `GET /api/reports/dashboard|pnl?from=YYYY-MM-DD&to=...`.
+Weighted-average costing; purchase transport/other costs are capitalised into inventory, not expenses. COGS = cost of goods actually sold. Transfers and owner money never affect profit. Sales, purchases and financial writes reuse their `Idempotency-Key` when retried to prevent duplicate stock or ledger entries. Ledger is append-only; corrections are offsetting entries. Dashboard/P&L: `GET /api/reports/dashboard|pnl?from=YYYY-MM-DD&to=...`.
 
 ## Known limits
 

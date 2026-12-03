@@ -17,6 +17,7 @@ const Product = require("../models/Product");
 const { Supplier } = require("../models/Party");
 const wrap = (f) => (q, s, n) => f(q, s, n).catch(n);
 const id = z.string().length(24);
+const idempotencyKey = z.string().uuid().optional();
 const m = z.number().int().min(0);
 const body = z.object({
   supplier: id,
@@ -119,7 +120,7 @@ r.post(
   wrap(async (req, res) =>
     res.status(201).json(
       await createPurchase(body.parse(req.body), {
-        key: req.headers["idempotency-key"],
+        key: idempotencyKey.parse(req.headers["idempotency-key"]),
       }),
     ),
   ),

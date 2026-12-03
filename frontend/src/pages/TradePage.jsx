@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Plus,
   Trash2,
@@ -32,6 +32,9 @@ export default function TradePage({ kind, staff = false, cashier = false }) {
   const [rt, setRt] = useState(null);
   const [showDel, setShowDel] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const saveKeyRef = useRef(null);
   const load = () =>
     api
       .get(`/${kind}${!sale && showDel ? "?include=deleted" : ""}`)
@@ -126,11 +129,15 @@ export default function TradePage({ kind, staff = false, cashier = false }) {
     const price = window.prompt("Selling price (Rs.):");
     if (price == null || price === "") return;
     try {
-      const r = await api.post("/products", {
-        name: l.hint,
-        sku,
-        sellingPrice: toMinor(price),
-      });
+        const r = await api.post(
+          "/products",
+          {
+            name: l.hint,
+            sku,
+            sellingPrice: toMinor(price),
+          },
+          { headers: { "Idempotency-Key": crypto.randomUUID() } },
+        );
       const n = await api.get("/products?limit=500");
       setProds(n.data.items);
       setLine(i, { product: r.data._id, confidence: 1 });
@@ -140,6 +147,9 @@ export default function TradePage({ kind, staff = false, cashier = false }) {
     }
   };
   const act = async (fn, msg) => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
     try {
       await fn();
       show(msg);
@@ -148,6 +158,9 @@ export default function TradePage({ kind, staff = false, cashier = false }) {
       load();
     } catch (er) {
       show(errMsg(er), true);
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
   const submit = (e) => {
@@ -191,7 +204,7 @@ export default function TradePage({ kind, staff = false, cashier = false }) {
         api.post(
           `/${kind}`,
           { ...body, ...extra },
-          { headers: { "Idempotency-Key": crypto.randomUUID() } },
+          { headers: { "Idempotency-Key": saveKeyRef.current } },
         );
       let r;
       try {
@@ -261,7 +274,13 @@ export default function TradePage({ kind, staff = false, cashier = false }) {
               Show deleted
             </label>
           )}
-          <button className="btn" onClick={() => setF(blank())}>
+          <button
+            className="btn"
+            onClick={() => {
+              saveKeyRef.current = crypto.randomUUID();
+              setF(blank());
+            }}
+          >
             <Plus size={16} />
             New {sale ? "sale" : "purchase"}
           </button>
@@ -375,6 +394,7 @@ export default function TradePage({ kind, staff = false, cashier = false }) {
                               amount: "",
                               account: accts[0]?._id,
                               method: methods[0],
+                              key: crypto.randomUUID(),
                             })
                           }
                         >
@@ -564,7 +584,9 @@ export default function TradePage({ kind, staff = false, cashier = false }) {
               >
                 Cancel
               </button>
-              <button className="btn">Save changes</button>
+              <button className="btn" disabled={saving}>
+                {saving ? "Saving…" : "Save changes"}
+              </button>
             </div>
           </form>
         </div>
@@ -661,7 +683,9 @@ export default function TradePage({ kind, staff = false, cashier = false }) {
               >
                 Cancel
               </button>
-              <button className="btn">Process return</button>
+              <button className="btn" disabled={saving}>
+                {saving ? "Saving…" : "Process return"}
+              </button>
             </div>
           </form>
         </div>
@@ -683,7 +707,7 @@ export default function TradePage({ kind, staff = false, cashier = false }) {
                       account: pay.account,
                       method: pay.method,
                     },
-                    { headers: { "Idempotency-Key": crypto.randomUUID() } },
+                    { headers: { "Idempotency-Key": pay.key } },
                   ),
                 "Payment recorded",
               );
@@ -734,7 +758,9 @@ export default function TradePage({ kind, staff = false, cashier = false }) {
               >
                 Cancel
               </button>
-              <button className="btn">Save</button>
+              <button className="btn" disabled={saving}>
+                {saving ? "Saving…" : "Save"}
+              </button>
             </div>
           </form>
         </div>
@@ -1083,7 +1109,9 @@ export default function TradePage({ kind, staff = false, cashier = false }) {
                 >
                   Cancel
                 </button>
-                <button className="btn">Save</button>
+                <button className="btn" disabled={saving || busy}>
+                  {saving ? "Saving…" : `Save ${sale ? "sale" : "purchase"}`}
+                </button>
               </div>
             </div>
           </form>

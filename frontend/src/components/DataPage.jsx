@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Search, Pencil } from "lucide-react";
 import api, { errMsg } from "../api";
 import { toMinor, isNum, ymd, rs } from "../utils";
@@ -99,6 +99,9 @@ export default function DataPage({
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
   const [sort, setSort] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const saveKeyRef = useRef(null);
   const [toast, show] = useToast();
   const opts = useOptions(fields || []);
   const canEdit = editable && !readOnly && fields?.length;
@@ -142,17 +145,24 @@ export default function DataPage({
       body[f.name] =
         f.type === "money" ? toMinor(v) : f.type === "number" ? Number(v) : v;
     }
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
     try {
       if (form._id) await api.put(`${endpoint}/${form._id}`, body);
       else
         await api.post(endpoint, body, {
-          headers: { "Idempotency-Key": crypto.randomUUID() },
+          headers: { "Idempotency-Key": saveKeyRef.current },
         });
       show(form._id ? "Changes saved" : "Saved");
       setForm(null);
+      saveKeyRef.current = null;
       load();
     } catch (er) {
       show(errMsg(er), true);
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
   const sums = columns.map((c) =>
@@ -186,7 +196,13 @@ export default function DataPage({
             </div>
           )}
           {!readOnly && fields?.length > 0 && (
-            <button className="btn" onClick={() => setForm({})}>
+            <button
+              className="btn"
+              onClick={() => {
+                saveKeyRef.current = crypto.randomUUID();
+                setForm({});
+              }}
+            >
               <Plus size={16} />
               Add
             </button>
@@ -335,12 +351,15 @@ export default function DataPage({
               <button
                 type="button"
                 className="btn-ghost"
-                onClick={() => setForm(null)}
+                onClick={() => {
+                  saveKeyRef.current = null;
+                  setForm(null);
+                }}
               >
                 Cancel
               </button>
-              <button className="btn">
-                {form._id ? "Save changes" : "Save"}
+              <button className="btn" disabled={saving}>
+                {saving ? "Saving…" : form._id ? "Save changes" : "Save"}
               </button>
             </div>
           </form>

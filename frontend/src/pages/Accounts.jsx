@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeftRight } from "lucide-react";
 import api, { errMsg } from "../api";
 import { toMinor, rs } from "../utils";
@@ -10,26 +10,40 @@ export default function Accounts() {
   const [form, setForm] = useState({ from: "", to: "", amount: "" });
   const [message, setMessage] = useState("");
   const [bad, setBad] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const transferKey = useRef(crypto.randomUUID());
   const load = () => api.get("/accounts").then((r) => setAccounts(r.data));
   useEffect(() => {
     load();
   }, []);
   const transfer = async (e) => {
     e.preventDefault();
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
     setMessage("");
     try {
-      await api.post("/accounts/transfer", {
-        from: form.from,
-        to: form.to,
-        amount: toMinor(form.amount),
-      });
+      await api.post(
+        "/accounts/transfer",
+        {
+          from: form.from,
+          to: form.to,
+          amount: toMinor(form.amount),
+        },
+        { headers: { "Idempotency-Key": transferKey.current } },
+      );
       setForm({ from: "", to: "", amount: "" });
+      transferKey.current = crypto.randomUUID();
       setBad(false);
       setMessage("Transfer recorded");
       load();
     } catch (x) {
       setBad(true);
       setMessage(errMsg(x));
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
   return (
@@ -93,7 +107,7 @@ export default function Accounts() {
               required
             />
           </label>
-          <button className="btn">
+          <button className="btn" disabled={saving}>
             <ArrowLeftRight size={16} /> Transfer
           </button>
         </form>

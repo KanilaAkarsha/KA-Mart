@@ -4,6 +4,10 @@ const { issueStock } = require("../lib/costing");
 const { inTx, nextNo, payStatus } = require("./tx");
 exports.createSale = (b, { key, allowNegative = false } = {}) =>
   inTx(async (s) => {
+    if (key) {
+      const prior = await Sale.findOne({ idempotencyKey: key }).session(s);
+      if (prior) return prior;
+    }
     let subtotal = 0,
       cogs = 0;
     const lines = [];
@@ -44,6 +48,7 @@ exports.createSale = (b, { key, allowNegative = false } = {}) =>
         {
           ...b,
           invoice,
+          idempotencyKey: key,
           lines,
           subtotal,
           total,
@@ -72,6 +77,10 @@ exports.createSale = (b, { key, allowNegative = false } = {}) =>
   });
 exports.addPayment = (id, { amount, account, key, method }) =>
   inTx(async (s) => {
+    if (key) {
+      const prior = await Ledger.findOne({ key: `pay:${key}` }).session(s);
+      if (prior) return Sale.findById(id).session(s);
+    }
     const sale = await Sale.findById(id).session(s);
     if (!sale || sale.status === "cancelled")
       throw new Error("Sale not payable");

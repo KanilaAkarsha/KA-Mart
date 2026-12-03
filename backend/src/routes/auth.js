@@ -12,10 +12,12 @@ r.post(
     const { email, password } = z
       .object({ email: z.string().email(), password: z.string().min(1) })
       .parse(req.body);
-    const u = await User.findOne({ email });
+    const [u, settings] = await Promise.all([
+      User.findOne({ email }).select("name role cashierAccess passwordHash"),
+      Settings.findById("main").select("sessionTimeoutHours").lean(),
+    ]);
     if (!u || !(await bcrypt.compare(password, u.passwordHash)))
       return res.status(401).json({ error: "Invalid credentials" });
-    const settings = await Settings.findById("main").lean();
     const sessionTimeoutHours = settings?.sessionTimeoutHours || 2;
     res.json({
       token: jwt.sign({ id: u._id, role: u.role }, process.env.JWT_SECRET, {

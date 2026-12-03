@@ -10,6 +10,8 @@ const Product = require("../models/Product");
 const { inTx, payStatus } = require("./tx");
 exports.transfer = ({ from, to, amount, key }) =>
   inTx(async (s) => {
+    if (key && (await Ledger.exists({ key: `${key}:o` }).session(s)))
+      return { ok: true };
     // not income, not expense
     if (String(from) === String(to)) throw new Error("Same account");
     await Ledger.create(
@@ -35,6 +37,10 @@ exports.transfer = ({ from, to, amount, key }) =>
   });
 exports.createExpense = (b, key) =>
   inTx(async (s) => {
+    if (key) {
+      const prior = await Ledger.findOne({ key: `exp:${key}` }).session(s);
+      if (prior) return Expense.findById(prior.ref).session(s);
+    }
     const [e] = await Expense.create([b], { session: s });
     await Ledger.create(
       [
@@ -53,6 +59,10 @@ exports.createExpense = (b, key) =>
   });
 exports.payPurchase = (id, { amount, account, key, method }) =>
   inTx(async (s) => {
+    if (key) {
+      const prior = await Ledger.findOne({ key: `spay:${key}` }).session(s);
+      if (prior) return Purchase.findById(id).session(s);
+    }
     const p = await Purchase.findById(id).session(s);
     if (!p || p.deleted || p.paid + amount > p.total)
       throw new Error("Invalid payment amount");

@@ -6,6 +6,7 @@ const S = require("../services/saleService");
 const { adminOnly } = require("../middleware/auth");
 const wrap = (f) => (q, s, n) => f(q, s, n).catch(n);
 const id = z.string().length(24);
+const idempotencyKey = z.string().uuid().optional();
 const m = z.number().int().min(0);
 const body = z.object({
   customer: id.optional(),
@@ -55,7 +56,7 @@ r.post(
     }
     res.status(201).json(
       await S.createSale(body.parse(req.body), {
-        key: req.headers["idempotency-key"],
+        key: idempotencyKey.parse(req.headers["idempotency-key"]),
         allowNegative:
           req.user.role === "admin" && req.query.allowNegative === "1",
       }),
