@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import api, { errMsg } from "../api";
 import { rs, presets, ymd } from "../utils";
+import LowStock from "../components/LowStock";
 import RecentTransactions from "../components/RecentTransactions";
 
 const Card = ({ t, v, hint }) => (
@@ -144,16 +145,7 @@ export default function Dashboard() {
               </div>
             </div>
           </div>
-          {!!d.lowStock.length && (
-            <div className="card">
-              <div className="font-semibold text-sm mb-2">Low stock</div>
-              {d.lowStock.map((p) => (
-                <div key={p._id} className="text-sm">
-                  {p.name} — {p.qty} left
-                </div>
-              ))}
-            </div>
-          )}
+          {!!d.lowStock.length && <LowStock products={d.lowStock} />}
           <RecentTransactions transactions={d.recentTransactions} />
           <div className="card">
             <div className="font-semibold text-navy mb-2">

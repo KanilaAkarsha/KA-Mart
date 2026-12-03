@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import api, { errMsg } from "../api";
 import { rs } from "../utils";
+import LowStock from "../components/LowStock";
 import RecentTransactions from "../components/RecentTransactions";
 
 export default function StaffDashboard() {
@@ -41,18 +42,7 @@ export default function StaffDashboard() {
           </div>
         </div>
       </div>
-      <div className="card">
-        <div className="font-semibold text-navy mb-2">Low stock</div>
-        {!data.lowStock.length ? (
-          <div className="text-sm text-slate-500">No low-stock products.</div>
-        ) : (
-          data.lowStock.map((p) => (
-            <div key={p._id} className="text-sm">
-              {p.name} — {p.qty} left
-            </div>
-          ))
-        )}
-      </div>
+      <LowStock products={data.lowStock} />
       <RecentTransactions transactions={data.recentTransactions} />
     </div>
   );
