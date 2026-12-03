@@ -48,6 +48,13 @@ const recentTransactions = ({
     purchase: ["supplier_payment"],
     return: ["customer_refund"],
   };
+  const returnsByInvoice = new Map();
+  returns.forEach((returned) => {
+    returnsByInvoice.set(
+      returned.invoice,
+      (returnsByInvoice.get(returned.invoice) || 0) + 1,
+    );
+  });
   const transactions = [
     ...sales.map((sale) => ({
       id: `sale:${sale._id}`,
@@ -99,7 +106,11 @@ const recentTransactions = ({
           ) &&
           !(
             entry.type === "customer_refund" &&
-            returns.some((returned) => returned.invoice === entry.ref)
+            (entry.return
+              ? returns.some(
+                  (returned) => String(returned._id) === String(entry.return),
+                )
+              : returnsByInvoice.get(entry.ref) === 1)
           ),
       )
       .map((entry) => {
@@ -140,8 +151,13 @@ const recentTransactions = ({
     const movements = types
       ? ledger.filter(
           (entry) =>
-            entry.ref === transaction.reference &&
             types.includes(entry.type) &&
+            (transaction.type === "return"
+              ? entry.return
+                ? String(entry.return) === transaction.id.slice("return:".length)
+                : returnsByInvoice.get(transaction.reference) === 1 &&
+                  entry.ref === transaction.reference
+              : entry.ref === transaction.reference) &&
             !entry.reversed,
         )
       : [];

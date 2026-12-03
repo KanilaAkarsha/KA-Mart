@@ -139,6 +139,7 @@ exports.processReturn = (saleId, { lines, restock = true, account, reason }) =>
             type: "customer_refund",
             amount: refund,
             ref: sale.invoice,
+            return: ret._id,
           },
         ],
         { session: s },

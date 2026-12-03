@@ -87,6 +87,7 @@ exports.Ledger = model(
       method: String,
       ref: String,
       reversed: { type: Boolean, default: false },
+      return: ref("Return"),
       key: { type: String, unique: true, sparse: true },
     },
     { timestamps: true },
