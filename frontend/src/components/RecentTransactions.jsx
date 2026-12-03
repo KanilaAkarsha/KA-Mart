@@ -64,6 +64,33 @@ export default function RecentTransactions({ transactions = [] }) {
                   </li>
                 ))}
               </ul>
+              {transaction.accountChanges && (
+                <div className="mt-2 text-xs text-slate-600">
+                  <span className="font-medium">Account balance change: </span>
+                  {transaction.accountChanges.length ? (
+                    transaction.accountChanges.map((change, changeIndex) => (
+                      <span key={`${change.account}-${changeIndex}`}>
+                        {changeIndex > 0 && " · "}
+                        {change.account}{" "}
+                        <span
+                          className={
+                            change.amount < 0
+                              ? "text-red-600"
+                              : "text-green-700"
+                          }
+                        >
+                          {change.amount < 0 ? "−" : "+"}
+                          {rs(Math.abs(change.amount))}
+                        </span>
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-slate-400">
+                      No account movement recorded
+                    </span>
+                  )}
+                </div>
+              )}
             </article>
           ))}
         </div>

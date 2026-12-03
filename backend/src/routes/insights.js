@@ -147,9 +147,39 @@ r.get(
     ]
       .sort((a, b) => new Date(b.date) - new Date(a.date))
       .slice(0, 5);
+    const accountTypes = {
+      sale: ["sale_receipt", "customer_payment"],
+      purchase: ["supplier_payment"],
+      return: ["customer_refund"],
+    };
+    recentTransactions.forEach((transaction) => {
+      const movements = tx.filter(
+        (entry) =>
+          entry.ref === transaction.reference &&
+          accountTypes[transaction.type].includes(entry.type) &&
+          !entry.reversed,
+      );
+      const byAccount = new Map();
+      movements.forEach((entry) => {
+        const accountId = String(entry.account);
+        const account = accts.find((item) => String(item._id) === accountId);
+        if (!account) return;
+        const balanceChange = A.accountBalance(0, [entry]);
+        byAccount.set(
+          accountId,
+          (byAccount.get(accountId) || 0) + balanceChange,
+        );
+      });
+      transaction.accountChanges = [...byAccount].map(([accountId, amount]) => ({
+        account: accts.find((item) => String(item._id) === accountId).name,
+        amount,
+      }));
+    });
     res.json({
       recentTransactions: isStaff
-        ? recentTransactions.filter((transaction) => transaction.type === "sale")
+        ? recentTransactions
+            .filter((transaction) => transaction.type === "sale")
+            .map(({ accountChanges, ...transaction }) => transaction)
         : recentTransactions,
       ...(isStaff
         ? {
