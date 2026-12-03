@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import api, { errMsg } from "../api";
 import { rs } from "../utils";
+import RecentTransactions from "../components/RecentTransactions";
 
 export default function StaffDashboard() {
   const [data, setData] = useState(null);
@@ -52,6 +53,7 @@ export default function StaffDashboard() {
           ))
         )}
       </div>
+      <RecentTransactions transactions={data.recentTransactions} />
     </div>
   );
 }

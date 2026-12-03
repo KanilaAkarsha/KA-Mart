@@ -48,6 +48,9 @@ r.get(
       sales,
       allSales,
       purchases,
+      recentSales,
+      recentPurchases,
+      recentReturns,
       expenses,
       returns,
       accts,
@@ -58,6 +61,15 @@ r.get(
         Sale.find(f).lean(),
         Sale.find().lean(),
         Purchase.find({ deleted: { $ne: true } }).lean(),
+        Sale.find({ status: { $ne: "cancelled" } })
+          .sort("-date")
+          .limit(5)
+          .lean(),
+        Purchase.find({ deleted: { $ne: true } })
+          .sort("-date")
+          .limit(5)
+          .lean(),
+        Return.find().sort("-date").limit(5).lean(),
         Expense.find(f).lean(),
         Return.find(f).lean(),
         Account.find().lean(),
@@ -92,7 +104,53 @@ r.get(
           (l) => (sold[l.product] = (sold[l.product] || 0) + l.qty),
         ),
       );
+    const recentTransactions = [
+      ...recentSales.map((sale) => ({
+        type: "sale",
+        date: sale.date,
+        reference: sale.invoice,
+        amountChange: sale.total,
+        products: sale.lines.map((line) => ({
+          name:
+            prods.find((product) => String(product._id) === String(line.product))
+              ?.name || "Product",
+          qty: line.qty,
+          stockChange: -line.qty,
+        })),
+      })),
+      ...recentPurchases.map((purchase) => ({
+        type: "purchase",
+        date: purchase.date,
+        reference: purchase.number,
+        amountChange: -purchase.total,
+        products: purchase.lines.map((line) => ({
+          name:
+            prods.find((product) => String(product._id) === String(line.product))
+              ?.name || "Product",
+          qty: line.qty,
+          stockChange: line.qty,
+        })),
+      })),
+      ...recentReturns.map((returned) => ({
+        type: "return",
+        date: returned.date,
+        reference: returned.invoice,
+        amountChange: -returned.refundValue,
+        products: returned.lines.map((line) => ({
+          name:
+            prods.find((product) => String(product._id) === String(line.product))
+              ?.name || "Product",
+          qty: line.qty,
+          stockChange: returned.restock ? line.qty : 0,
+        })),
+      })),
+    ]
+      .sort((a, b) => new Date(b.date) - new Date(a.date))
+      .slice(0, 5);
     res.json({
+      recentTransactions: isStaff
+        ? recentTransactions.filter((transaction) => transaction.type === "sale")
+        : recentTransactions,
       ...(isStaff
         ? {
             revenue: pnl.netSales,

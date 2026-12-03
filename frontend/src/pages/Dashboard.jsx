@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import api, { errMsg } from "../api";
 import { rs, presets, ymd } from "../utils";
+import RecentTransactions from "../components/RecentTransactions";
 
 const Card = ({ t, v, hint }) => (
   <div className="card flex flex-col justify-between">
@@ -153,6 +154,7 @@ export default function Dashboard() {
               ))}
             </div>
           )}
+          <RecentTransactions transactions={d.recentTransactions} />
           <div className="card">
             <div className="font-semibold text-navy mb-2">
               Business position today
