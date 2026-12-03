@@ -92,6 +92,7 @@ export default function DataPage({
   rowActions,
   editable = true,
   showTotals = true,
+  showTitle = true,
 }) {
   const [rows, setRows] = useState([]);
   const [q, setQ] = useState("");
@@ -173,19 +174,19 @@ export default function DataPage({
   const hasActions = rowActions || canEdit;
   const span = columns.length + (hasActions ? 1 : 0);
   return (
-    <div>
+    <div className="data-page">
       {toast}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <h1 className="text-2xl font-bold text-navy">{title}</h1>
+      <div className="data-toolbar flex flex-wrap items-center justify-between gap-3 mb-4">
+        {showTitle && <h1 className="text-2xl font-bold text-navy">{title}</h1>}
         <div className="flex flex-wrap items-center gap-2">
           {search && (
-            <div className="relative">
+            <div className="data-search relative">
               <Search
                 size={16}
                 className="absolute left-2.5 top-2.5 text-slate-400"
               />
               <input
-                className="input pl-8 w-56"
+                className="input pl-9 w-full sm:w-56"
                 placeholder="Search…"
                 value={q}
                 onChange={(e) => {

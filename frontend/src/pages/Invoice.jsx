@@ -13,7 +13,7 @@ export default function Invoice() {
   }, [id]);
   if (!s) return <div className="p-6">Loading…</div>;
   return (
-    <div className="max-w-2xl mx-auto bg-white p-8 my-4 border">
+    <div className="document-card max-w-2xl mx-auto bg-white p-8 my-4 border">
       <div className="no-print flex gap-2 mb-4">
         <button className="btn" onClick={() => window.print()}>
           Print bill / Save as PDF

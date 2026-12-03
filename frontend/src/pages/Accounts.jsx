@@ -48,6 +48,7 @@ export default function Accounts() {
   };
   return (
     <div className="space-y-4">
+      <h1 className="text-2xl font-bold text-navy">Accounts</h1>
       {message && (
         <div
           className={bad ? "text-sm text-red-600" : "text-sm text-green-700"}
@@ -116,6 +117,7 @@ export default function Accounts() {
         title="Accounts"
         endpoint="/accounts"
         search={false}
+        showTitle={false}
         columns={[
           { key: "name", label: "Account" },
           { key: "type", label: "Type" },

@@ -17,7 +17,7 @@ import LowStock from "../components/LowStock";
 import RecentTransactions from "../components/RecentTransactions";
 
 const Card = ({ t, v, hint }) => (
-  <div className="card flex flex-col justify-between">
+  <div className="card metric-card flex flex-col justify-between">
     <div className="text-xs text-slate-500">{t}</div>
     <div className="text-lg sm:text-xl font-bold text-navy break-words">
       {v}

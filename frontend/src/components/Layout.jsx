@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { NavLink, Outlet } from "react-router-dom";
 import {
   LayoutDashboard,
   Package,
@@ -45,13 +45,8 @@ const nav = [
 export default function Layout() {
   const [open, setOpen] = useState(false);
   const user = currentUser();
-  const location = useLocation();
   const isStaff = user.role === "staff";
   const cashierAllowed = !isStaff || user.cashierAccess !== false;
-  const currentPage =
-    nav.find(([to]) =>
-      to === "/" ? location.pathname === "/" : location.pathname.startsWith(to),
-    )?.[1] || "KA Mart";
   return (
     <div className="app-shell min-h-screen md:flex">
       <aside
@@ -136,9 +131,14 @@ export default function Layout() {
           >
             <Menu size={21} />
           </button>
-          <div className="min-w-0">
-            <p className="header-eyebrow">KA MART MANAGEMENT</p>
-            <h1 className="header-title">{currentPage}</h1>
+          <div className="header-brand">
+            <span className="header-brand-mark">
+              <Package size={18} />
+            </span>
+            <span className="min-w-0">
+              <span className="header-eyebrow">RETAIL MANAGEMENT</span>
+              <span className="header-title">KA Mart</span>
+            </span>
           </div>
           <span className="header-status">
             <span className="status-dot" />

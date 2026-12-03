@@ -26,10 +26,11 @@ export default function Login() {
     }
   };
   return (
-    <div className="min-h-screen flex items-center justify-center bg-surface p-4">
-      <form onSubmit={submit} className="card w-full max-w-sm space-y-3">
+    <div className="login-shell min-h-screen flex items-center justify-center p-4">
+      <form onSubmit={submit} className="login-card card w-full max-w-sm space-y-3">
         <div className="text-center">
           <BrandLogo className="mx-auto w-full max-w-[280px] h-auto" />
+          <p className="login-caption">Retail management workspace</p>
         </div>
         {err && <div className="text-sm text-red-600">{err}</div>}
         <input
