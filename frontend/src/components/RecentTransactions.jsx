@@ -17,6 +17,7 @@ export default function RecentTransactions({
   const [hasMore, setHasMore] = useState(initiallyHasMore);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [sortBy, setSortBy] = useState("account");
 
   useEffect(() => {
     setTransactions(initialTransactions);
@@ -28,7 +29,7 @@ export default function RecentTransactions({
     setError("");
     try {
       const { data } = await api.get("/reports/transactions", {
-        params: { offset: transactions.length },
+        params: { offset: transactions.length, sort: sortBy },
       });
       setTransactions((current) => [...current, ...data.transactions]);
       setHasMore(data.hasMore);
@@ -44,7 +45,7 @@ export default function RecentTransactions({
     setError("");
     try {
       const { data } = await api.get("/reports/transactions", {
-        params: { offset: 0 },
+        params: { offset: 0, sort: sortBy },
       });
       setTransactions(data.transactions.slice(0, 5));
       setHasMore(data.hasMore || data.transactions.length > 5);
@@ -56,18 +57,40 @@ export default function RecentTransactions({
     }
   };
 
+  const changeSort = async (value) => {
+    setSortBy(value);
+    setLoading(true);
+    setError("");
+    try {
+      const { data } = await api.get("/reports/transactions", {
+        params: { offset: 0, sort: value },
+      });
+      setTransactions(data.transactions.slice(0, 5));
+      setHasMore(data.hasMore || data.transactions.length > 5);
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <section className="card">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="font-semibold text-navy">Recent transactions</h2>
-        <button
-          type="button"
-          className="text-xs font-medium text-slate-500 hover:text-navy disabled:opacity-50"
-          onClick={showLess}
-          disabled={loading}
-        >
-          Refresh
-        </button>
+        <label className="flex items-center gap-2 text-xs text-slate-500">
+          Order by
+          <select
+            className="input w-auto py-1 text-xs"
+            value={sortBy}
+            onChange={(event) => changeSort(event.target.value)}
+            disabled={loading}
+            aria-label="Order transactions by"
+          >
+            <option value="account">Latest account update</option>
+            <option value="date">Transaction date</option>
+          </select>
+        </label>
       </div>
       {!transactions.length ? (
         <p className="text-sm text-slate-500">No recent transactions.</p>

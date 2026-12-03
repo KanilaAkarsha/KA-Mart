@@ -35,6 +35,7 @@ const recentTransactions = ({
   accounts = [],
   ledger = [],
   isStaff = false,
+  sortBy = "account",
 }) => {
   const productById = new Map(
     products.map((product) => [String(product._id), product.name]),
@@ -133,20 +134,17 @@ const recentTransactions = ({
             : [],
         };
       }),
-  ].sort(
-    (a, b) =>
-      new Date(b.date) - new Date(a.date) ||
-      a.id.localeCompare(b.id),
-  );
+  ];
   transactions.forEach((transaction) => {
     const types = accountTypes[transaction.type];
-    if (!types) return;
-    const movements = ledger.filter(
-      (entry) =>
-        entry.ref === transaction.reference &&
-        types.includes(entry.type) &&
-        !entry.reversed,
-    );
+    const movements = types
+      ? ledger.filter(
+          (entry) =>
+            entry.ref === transaction.reference &&
+            types.includes(entry.type) &&
+            !entry.reversed,
+        )
+      : [];
     const byAccount = new Map();
     movements.forEach((entry) => {
       const account = accountById.get(String(entry.account));
@@ -157,11 +155,26 @@ const recentTransactions = ({
         (byAccount.get(String(account._id)) || 0) + change,
       );
     });
+    transaction.sortDate =
+      sortBy === "date"
+        ? transaction.date
+        : movements.reduce((latest, entry) => {
+            const updated = entry.updatedAt || entry.createdAt || entry.date;
+            return updated && (!latest || new Date(updated) > new Date(latest))
+              ? updated
+              : latest;
+          }, null) || transaction.date;
     transaction.accountChanges = [...byAccount].map(([accountId, amount]) => ({
       account: accountById.get(accountId).name,
       amount,
     }));
   });
+  transactions.sort(
+    (a, b) =>
+      new Date(b.sortDate) - new Date(a.sortDate) ||
+      a.id.localeCompare(b.id),
+  );
+  transactions.forEach((transaction) => delete transaction.sortDate);
   return isStaff
     ? transactions
         .filter((transaction) => transaction.type === "sale")
@@ -189,6 +202,7 @@ r.get(
     const limit = 20;
     const count = offset + limit + 1;
     const isStaff = req.user.role === "staff";
+    const sortBy = req.query.sort === "date" ? "date" : "account";
     const [sales, purchases, returns, recentLedger] = await Promise.all([
       Sale.find({ status: { $ne: "cancelled" } })
         .sort("-date -_id")
@@ -225,6 +239,7 @@ r.get(
       returns,
       ledger,
       isStaff,
+      sortBy,
     })
       .slice(offset, offset + limit + 1);
     const hasMore = page.length > limit;
@@ -262,6 +277,7 @@ r.get(
       accounts,
       ledger,
       isStaff,
+      sortBy,
     })
       .slice(offset, offset + limit + 1)
       .slice(0, limit);
