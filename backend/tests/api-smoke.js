@@ -41,6 +41,8 @@ const step = async (n, f) => {
   const cash = await step("create cash account", () =>
     call("POST", "/accounts", { name: "Cash", type: "cash", opening: 100000 }),
   );
+  const cashBal = async () =>
+    (await call("GET", "/accounts")).find((a) => a.name === "Cash").balance;
   const bank = await step("create bank account", () =>
     call("POST", "/accounts", { name: "Bank", type: "bank", opening: 0 }),
   );
@@ -84,7 +86,7 @@ const step = async (n, f) => {
           extraCosts: 20000,
           paid: 100000,
         },
-        { "Idempotency-Key": "p1" },
+        { "Idempotency-Key": "00000000-0000-4000-8000-000000000001" },
       ),
   );
   let p = (await call("GET", "/products")).items[0];
@@ -102,7 +104,7 @@ const step = async (n, f) => {
       "POST",
       `/suppliers/purchases/${pur._id}/payments`,
       { amount: 210000, account: bank._id },
-      { "Idempotency-Key": "sp1" },
+      { "Idempotency-Key": "00000000-0000-4000-8000-000000000002" },
     ),
   );
   await step("supplier overpay rejected", async () => {
@@ -127,7 +129,7 @@ const step = async (n, f) => {
         paid: 30000,
         account: cash._id,
       },
-      { "Idempotency-Key": "s1" },
+      { "Idempotency-Key": "00000000-0000-4000-8000-000000000003" },
     ),
   );
   console.log(
@@ -142,13 +144,13 @@ const step = async (n, f) => {
         "POST",
         `/sales/${s1._id}/payments`,
         { amount: 10000, account: cash._id },
-        { "Idempotency-Key": "dup" },
+        { "Idempotency-Key": "00000000-0000-4000-8000-000000000004" },
       );
       await call(
         "POST",
         `/sales/${s1._id}/payments`,
         { amount: 10000, account: cash._id },
-        { "Idempotency-Key": "dup" },
+        { "Idempotency-Key": "00000000-0000-4000-8000-000000000004" },
       );
       throw new Error("accepted twice");
     } catch (e) {
@@ -264,8 +266,6 @@ const step = async (n, f) => {
       explanation: "test",
     }),
   );
-  const cashBal = async () =>
-    (await call("GET", "/accounts")).find((a) => a.name === "Cash").balance;
   await step("edit product price", async () => {
     const u = await call("PUT", `/products/${prod._id}`, {
       name: "iPhone Silicone Back Cover v2",
@@ -325,13 +325,41 @@ const step = async (n, f) => {
     },
   );
   const big = (await call("GET", "/sales")).find((x) => x.channel === "TikTok");
-  await step("partial return 1 of 3 ok", () =>
-    call("POST", `/sales/${big._id}/returns`, {
+  await step("partially paid return reduces balance without cash refund", async () => {
+    const before = await cashBal();
+    const returned = await call("POST", `/sales/${big._id}/returns`, {
       lines: [{ product: prod._id, qty: 1 }],
       account: cash._id,
       restock: true,
-    }),
-  );
+    });
+    const updated = await call("GET", `/sales/${big._id}`);
+    if (returned.refundValue !== 79900 || updated.total !== 159800)
+      throw new Error("return did not reduce sale total correctly");
+    if (updated.paid !== 100000 || updated.paymentStatus !== "partial")
+      throw new Error("return changed paid amount despite no refund due");
+    if ((await cashBal()) !== before)
+      throw new Error("cash changed even though no refund was due");
+  });
+  await step("unpaid return lowers balance and is safely retryable", async () => {
+    const unpaid = await call("POST", "/sales", {
+      lines: [{ product: prod._id, qty: 1, unitPrice: 79900 }],
+      paid: 0,
+    });
+    const before = await cashBal();
+    const request = {
+      lines: [{ product: prod._id, qty: 1 }],
+      restock: true,
+    };
+    const h = { "Idempotency-Key": "00000000-0000-4000-8000-000000000005" };
+    const returned = await call("POST", `/sales/${unpaid._id}/returns`, request, h);
+    const retried = await call("POST", `/sales/${unpaid._id}/returns`, request, h);
+    const updated = await call("GET", `/sales/${unpaid._id}`);
+    if (returned._id !== retried._id) throw new Error("retry created another return");
+    if (updated.total !== 0 || updated.paid !== 0 || updated.paymentStatus !== "paid")
+      throw new Error("unpaid return did not clear the sale balance");
+    if ((await cashBal()) !== before)
+      throw new Error("cash changed for an unpaid return");
+  });
   await step("return more than sold rejected", async () => {
     try {
       await call("POST", `/sales/${big._id}/returns`, {

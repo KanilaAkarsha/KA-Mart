@@ -263,11 +263,11 @@ r.post(
 );
 r.post(
   "/sales/:id/returns",
-  wrap(async (req, res) =>
-    res.status(201).json(
-      await F.processReturn(
-        req.params.id,
-        z
+  wrap(async (req, res) => {
+    const result = await F.processReturn(
+      req.params.id,
+      {
+        ...z
           .object({
             lines: z
               .array(
@@ -275,13 +275,15 @@ r.post(
               )
               .min(1),
             restock: z.boolean().default(true),
-            account: id,
+            account: id.optional(),
             reason: z.string().optional(),
           })
           .parse(req.body),
-      ),
-    ),
-  ),
+        key: key(req),
+      },
+    );
+    res.status(201).json(result);
+  }),
 );
 r.put(
   "/expenses/:id",

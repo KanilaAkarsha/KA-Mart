@@ -8,6 +8,7 @@ const {
 } = require("../models/Trade");
 const Product = require("../models/Product");
 const { inTx, payStatus } = require("./tx");
+const { returnedValue, returnSettlement } = require("../lib/accounting");
 exports.transfer = ({ from, to, amount, key }) =>
   inTx(async (s) => {
     if (key && (await Ledger.exists({ key: `${key}:o` }).session(s)))
@@ -84,8 +85,22 @@ exports.payPurchase = (id, { amount, account, key, method }) =>
     await p.save({ session: s });
     return p;
   });
-exports.processReturn = (saleId, { lines, restock = true, account, reason }) =>
+exports.processReturn = (
+  saleId,
+  { lines, restock = true, account, reason, key },
+) =>
   inTx(async (s) => {
+    if (key) {
+      const prior = await Return.findOne({ idempotencyKey: key }).session(s);
+      if (prior) return prior;
+    }
+    const requested = new Map();
+    for (const line of lines) {
+      const product = String(line.product);
+      const existing = requested.get(product);
+      if (existing) existing.qty += line.qty;
+      else requested.set(product, { product: line.product, qty: line.qty });
+    }
     const sale = await Sale.findById(saleId).session(s);
     if (!sale || sale.status === "cancelled")
       throw new Error("Sale not returnable");
@@ -93,32 +108,53 @@ exports.processReturn = (saleId, { lines, restock = true, account, reason }) =>
     let refundValue = 0,
       restockedCogs = 0;
     const out = [];
-    for (const r of lines) {
-      const l = sale.lines.find((x) => String(x.product) === String(r.product));
-      if (!l) throw new Error("Product not on sale");
+    for (const r of requested.values()) {
+      const productLines = sale.lines.filter(
+        (line) => String(line.product) === String(r.product),
+      );
+      if (!productLines.length) throw new Error("Product not on sale");
       const done = prior
         .flatMap((p) => p.lines)
         .filter((x) => String(x.product) === String(r.product))
         .reduce((a, x) => a + x.qty, 0);
-      if (done + r.qty > l.qty) throw new Error("Return exceeds sold quantity");
-      const value = r.qty * l.unitPrice,
-        cogs = Math.round((l.cogs / l.qty) * r.qty);
+      const soldQty = productLines.reduce((sum, line) => sum + line.qty, 0);
+      if (done + r.qty > soldQty) throw new Error("Return exceeds sold quantity");
+      const value = returnedValue(
+        sale.lines,
+        sale.discount,
+        r.product,
+        done,
+        r.qty,
+      );
+      const productCogs = productLines.reduce(
+        (sum, line) => sum + line.cogs,
+        0,
+      );
+      const cumulativeCogs = (qty) =>
+        Math.round((productCogs * qty) / soldQty);
+      const cogs =
+        cumulativeCogs(done + r.qty) - cumulativeCogs(done);
       refundValue += value;
       out.push({ product: r.product, qty: r.qty, value, cogs });
-      if (restock) {
-        restockedCogs += cogs;
+    }
+    const settlement = returnSettlement(sale.total, sale.paid, refundValue);
+    if (settlement.refund > 0 && !account)
+      throw new Error("Choose an account for the customer refund");
+    if (restock) {
+      for (const line of out) {
+        restockedCogs += line.cogs;
         await Product.updateOne(
-          { _id: r.product },
-          { $inc: { qty: r.qty, totalCost: cogs } },
+          { _id: line.product },
+          { $inc: { qty: line.qty, totalCost: line.cogs } },
           { session: s },
         );
         await StockMovement.create(
           [
             {
-              product: r.product,
+              product: line.product,
               type: "return",
-              qty: r.qty,
-              unitCost: Math.round(cogs / r.qty),
+              qty: line.qty,
+              unitCost: Math.round(line.cogs / line.qty),
               ref: sale.invoice,
             },
           ],
@@ -131,6 +167,7 @@ exports.processReturn = (saleId, { lines, restock = true, account, reason }) =>
         {
           sale: saleId,
           invoice: sale.invoice,
+          idempotencyKey: key,
           lines: out,
           refundValue,
           restockedCogs,
@@ -140,22 +177,22 @@ exports.processReturn = (saleId, { lines, restock = true, account, reason }) =>
       ],
       { session: s },
     );
-    const refund = Math.min(refundValue, sale.paid); // only refund cash actually received; rest reduces what the customer owes
-    if (refund > 0)
+    if (settlement.refund > 0) {
       await Ledger.create(
         [
           {
             account,
             type: "customer_refund",
-            amount: refund,
+            amount: settlement.refund,
             ref: sale.invoice,
             return: ret._id,
           },
         ],
         { session: s },
       );
-    sale.paid -= refund;
-    sale.total -= refundValue;
+    }
+    sale.paid = settlement.paid;
+    sale.total = settlement.total;
     sale.paymentStatus = payStatus(sale.total, sale.paid);
     await sale.save({ session: s });
     return ret;

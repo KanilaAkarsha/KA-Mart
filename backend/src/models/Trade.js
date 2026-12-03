@@ -155,6 +155,12 @@ exports.Return = model(
   "Return",
   new Schema(
     {
+      idempotencyKey: {
+        type: String,
+        unique: true,
+        sparse: true,
+        select: false,
+      },
       sale: ref("Sale"),
       invoice: String,
       lines: [

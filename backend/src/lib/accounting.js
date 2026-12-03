@@ -1,5 +1,38 @@
+const { allocate } = require("./money");
+
 // Pure business formulas. Cancelled sales are excluded everywhere.
 const live = (sales) => sales.filter((s) => s.status !== "cancelled");
+
+function returnedValue(lines, discount, product, alreadyReturned, qty) {
+  const weights = lines.map((line) => line.qty * line.unitPrice);
+  const discountParts = allocate(
+    Math.min(
+      discount || 0,
+      weights.reduce((a, b) => a + b, 0),
+    ),
+    weights,
+  );
+  const matches = lines
+    .map((line, index) => ({ line, index }))
+    .filter(({ line }) => String(line.product) === String(product));
+  const productQty = matches.reduce((sum, { line }) => sum + line.qty, 0);
+  const productNet = matches.reduce(
+    (sum, { line, index }) =>
+      sum + line.qty * line.unitPrice - discountParts[index],
+    0,
+  );
+  const cumulativeValue = (units) =>
+    Math.round((productNet * units) / productQty);
+  return (
+    cumulativeValue(alreadyReturned + qty) - cumulativeValue(alreadyReturned)
+  );
+}
+
+function returnSettlement(total, paid, returnValue) {
+  const nextTotal = total - returnValue;
+  const refund = Math.max(0, paid - nextTotal);
+  return { total: nextTotal, paid: paid - refund, refund };
+}
 
 function profitAndLoss({
   sales = [],
@@ -38,7 +71,7 @@ function profitAndLoss({
 const outstanding = (total, payments) =>
   total - payments.reduce((a, p) => a + p, 0);
 const paymentStatus = (total, paid) =>
-  paid <= 0 ? "unpaid" : paid >= total ? "paid" : "partial";
+  total <= 0 || paid >= total ? "paid" : paid <= 0 ? "unpaid" : "partial";
 
 // Ledger types: in = receipt, out = payment, transfer_in/out never affect P&L.
 const IN = [
@@ -68,4 +101,6 @@ module.exports = {
   paymentStatus,
   accountBalance,
   inventoryValue,
+  returnedValue,
+  returnSettlement,
 };

@@ -17,6 +17,16 @@ const Lbl = ({ t, children, cls = "" }) => (
     {children}
   </label>
 );
+const groupSaleLines = (lines) => {
+  const grouped = new Map();
+  for (const line of lines) {
+    const key = String(line.product);
+    const existing = grouped.get(key);
+    if (existing) existing.qty += line.qty;
+    else grouped.set(key, { ...line });
+  }
+  return [...grouped.values()];
+};
 // kind = 'sales' | 'purchases'. Sales choose the price per line; the product's default price is only a suggestion.
 export default function TradePage({ kind, staff = false, cashier = false }) {
   const sale = kind === "sales";
@@ -423,11 +433,12 @@ export default function TradePage({ kind, staff = false, cashier = false }) {
                         className="btn-ghost"
                         onClick={() =>
                           setRt({
-                            s: r,
+                            s: { ...r, lines: groupSaleLines(r.lines) },
                             q: {},
                             restock: true,
                             account: accts[0]?._id,
                             reason: "",
+                            key: crypto.randomUUID(),
                           })
                         }
                       >
@@ -608,7 +619,7 @@ export default function TradePage({ kind, staff = false, cashier = false }) {
                   restock: rt.restock,
                   account: rt.account,
                   reason: rt.reason || undefined,
-                });
+                }, { headers: { "Idempotency-Key": rt.key } });
                 setRt(null);
               }, "Return processed");
             }}
@@ -672,8 +683,9 @@ export default function TradePage({ kind, staff = false, cashier = false }) {
               />
             </Lbl>
             <p className="text-xs text-slate-500">
-              Refund is only paid for money you actually received; the rest
-              reduces what the customer owes.
+              A return reduces the sale total and customer balance. Cash is
+              refunded only if payments received exceed the revised sale total;
+              unpaid returns simply reduce the amount still owed.
             </p>
             <div className="flex justify-end gap-2">
               <button
@@ -741,7 +753,6 @@ export default function TradePage({ kind, staff = false, cashier = false }) {
                 className="input"
                 value={pay.account}
                 onChange={(e) => setPay({ ...pay, account: e.target.value })}
-                required
               >
                 {accts.map((a) => (
                   <option key={a._id} value={a._id}>

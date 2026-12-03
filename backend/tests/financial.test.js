@@ -140,6 +140,45 @@ test("partial return restocks and reverses only the returned part", () => {
   assert.equal(r.grossProfit, m(509));
 });
 
+test("return allocation includes invoice discount and reconciles across partial returns", () => {
+  const lines = [
+    { product: "a", qty: 2, unitPrice: 500 },
+    { product: "b", qty: 1, unitPrice: 1000 },
+  ];
+  assert.equal(A.returnedValue(lines, 200, "a", 0, 1), 450);
+  assert.equal(A.returnedValue(lines, 200, "a", 1, 1), 450);
+  assert.equal(A.returnedValue(lines, 200, "b", 0, 1), 900);
+  const pnl = A.profitAndLoss({
+    sales: [{ subtotal: 2000, discount: 200, charges: 100, cogs: 1200 }],
+    returns: [{ refundValue: 1800 }],
+  });
+  assert.equal(pnl.netSales, 100);
+});
+
+test("returns only refund payments exceeding the revised sale total", () => {
+  assert.deepEqual(A.returnSettlement(1000, 0, 400), {
+    total: 600,
+    paid: 0,
+    refund: 0,
+  });
+  assert.deepEqual(A.returnSettlement(1000, 300, 400), {
+    total: 600,
+    paid: 300,
+    refund: 0,
+  });
+  assert.deepEqual(A.returnSettlement(1000, 700, 500), {
+    total: 500,
+    paid: 500,
+    refund: 200,
+  });
+  assert.deepEqual(A.returnSettlement(1000, 1000, 200), {
+    total: 800,
+    paid: 800,
+    refund: 200,
+  });
+  assert.equal(A.paymentStatus(0, 0), "paid");
+});
+
 test("edited expense: reversal nets out of closing expenses and restores balance", () => {
   const t = [
     { type: "expense", amount: m(50) },

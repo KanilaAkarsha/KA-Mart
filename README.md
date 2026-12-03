@@ -20,7 +20,7 @@ Weighted-average costing; purchase transport/other costs are capitalised into in
 
 ## Known limits
 
-Returns refund at line price (invoice-level discounts are not apportioned). CSV export, invoice PDF, product images, per-channel/category reports and a Cash Flow page are not built yet.
+Returns allocate invoice discounts across returned products and refund only the amount already collected above the revised sale total; unpaid amounts are reduced without a cash refund. CSV export, invoice PDF, product images, per-channel/category reports and a Cash Flow page are not built yet.
 
 ## Frontend
 
