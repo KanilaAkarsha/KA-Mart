@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import api, { errMsg } from "../api";
 import { rs } from "../utils";
 
@@ -6,6 +6,7 @@ const labels = {
   sale: "Sale",
   purchase: "Purchase",
   return: "Return",
+  account: "Account update",
 };
 
 export default function RecentTransactions({
@@ -16,6 +17,11 @@ export default function RecentTransactions({
   const [hasMore, setHasMore] = useState(initiallyHasMore);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    setTransactions(initialTransactions);
+    setHasMore(initiallyHasMore);
+  }, [initialTransactions, initiallyHasMore]);
 
   const loadMore = async () => {
     setLoading(true);
@@ -33,11 +39,38 @@ export default function RecentTransactions({
     }
   };
 
+  const showLess = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const { data } = await api.get("/reports/transactions", {
+        params: { offset: 0 },
+      });
+      setTransactions(data.transactions.slice(0, 5));
+      setHasMore(data.hasMore || data.transactions.length > 5);
+    } catch (e) {
+      setTransactions((current) => current.slice(0, 5));
+      setError(errMsg(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <section className="card">
-      <h2 className="font-semibold text-navy mb-3">Recent transactions</h2>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="font-semibold text-navy">Recent transactions</h2>
+        <button
+          type="button"
+          className="text-xs font-medium text-slate-500 hover:text-navy disabled:opacity-50"
+          onClick={showLess}
+          disabled={loading}
+        >
+          Refresh
+        </button>
+      </div>
       {!transactions.length ? (
-        <p className="text-sm text-slate-500">No recent product transactions.</p>
+        <p className="text-sm text-slate-500">No recent transactions.</p>
       ) : (
         <div className="divide-y divide-slate-100">
           {transactions.map((transaction, index) => (
@@ -48,7 +81,9 @@ export default function RecentTransactions({
               <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
                 <div>
                   <span className="font-medium text-sm">
-                    {labels[transaction.type] || "Transaction"}
+                    {transaction.label ||
+                      labels[transaction.type] ||
+                      "Transaction"}
                   </span>
                   {transaction.reference && (
                     <span className="ml-2 text-sm text-slate-500">
@@ -77,19 +112,21 @@ export default function RecentTransactions({
                   {rs(Math.abs(transaction.amountChange))}
                 </span>
               </div>
-              <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
-                {transaction.products.map((product, productIndex) => (
-                  <li key={`${product.name}-${productIndex}`}>
-                    {product.name} ·{" "}
-                    {transaction.type === "return" &&
-                    product.stockChange === 0
-                      ? `${product.qty} returned, not restocked`
-                      : `${product.stockChange > 0 ? "+" : "−"}${Math.abs(
-                          product.stockChange,
-                        )} in stock`}
-                  </li>
-                ))}
-              </ul>
+              {!!transaction.products?.length && (
+                <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+                  {transaction.products.map((product, productIndex) => (
+                    <li key={`${product.name}-${productIndex}`}>
+                      {product.name} ·{" "}
+                      {transaction.type === "return" &&
+                      product.stockChange === 0
+                        ? `${product.qty} returned, not restocked`
+                        : `${product.stockChange > 0 ? "+" : "−"}${Math.abs(
+                            product.stockChange,
+                          )} in stock`}
+                    </li>
+                  ))}
+                </ul>
+              )}
               {transaction.accountChanges && (
                 <div className="mt-2 text-xs text-slate-600">
                   <span className="font-medium">Account balance change: </span>
@@ -122,20 +159,24 @@ export default function RecentTransactions({
         </div>
       )}
       {error && <p className="mt-3 text-xs text-red-600">{error}</p>}
-      {hasMore && (
+      {(transactions.length > 5 || hasMore) && (
         <button
           type="button"
           className="btn-ghost mt-3 w-full justify-center text-xs"
-          onClick={loadMore}
+          onClick={transactions.length > 5 ? showLess : loadMore}
           disabled={loading}
         >
-          {loading ? "Loading transactions…" : "See more transactions"}
+          {loading
+            ? "Updating transactions…"
+            : transactions.length > 5
+              ? "See less"
+              : "See more transactions"}
         </button>
       )}
       <p className="mt-3 text-xs text-slate-400">
-        Positive values show sales; purchases and returns are negative
-        transaction values, not necessarily cash received. Stock changes show
-        units added to or removed from inventory.
+        Amounts show transaction or account balance changes; they may differ
+        from cash received. Stock changes show units added to or removed from
+        inventory.
       </p>
     </section>
   );
