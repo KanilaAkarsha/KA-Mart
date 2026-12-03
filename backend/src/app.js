@@ -41,7 +41,9 @@ const adminOnly = (req, res, next) =>
     ? next()
     : res.status(403).json({ error: "Admin only" });
 const staffDashboardOnly = (req, res, next) =>
-  req.user.role === "admin" || req.path === "/dashboard"
+  req.user.role === "admin" ||
+  (req.method === "GET" &&
+    ["/dashboard", "/transactions"].includes(req.path))
     ? next()
     : res.status(403).json({ error: "Admin only" });
 const staffFinanceAccess = (req, res, next) =>

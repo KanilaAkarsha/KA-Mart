@@ -1,3 +1,5 @@
+import { useState } from "react";
+import api, { errMsg } from "../api";
 import { rs } from "../utils";
 
 const labels = {
@@ -6,7 +8,31 @@ const labels = {
   return: "Return",
 };
 
-export default function RecentTransactions({ transactions = [] }) {
+export default function RecentTransactions({
+  transactions: initialTransactions = [],
+  hasMore: initiallyHasMore = false,
+}) {
+  const [transactions, setTransactions] = useState(initialTransactions);
+  const [hasMore, setHasMore] = useState(initiallyHasMore);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const loadMore = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const { data } = await api.get("/reports/transactions", {
+        params: { offset: transactions.length },
+      });
+      setTransactions((current) => [...current, ...data.transactions]);
+      setHasMore(data.hasMore);
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <section className="card">
       <h2 className="font-semibold text-navy mb-3">Recent transactions</h2>
@@ -16,7 +42,7 @@ export default function RecentTransactions({ transactions = [] }) {
         <div className="divide-y divide-slate-100">
           {transactions.map((transaction, index) => (
             <article
-              key={`${transaction.type}-${transaction.reference}-${index}`}
+              key={transaction.id || `${transaction.type}-${transaction.reference}-${index}`}
               className="py-3 first:pt-0 last:pb-0"
             >
               <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
@@ -94,6 +120,17 @@ export default function RecentTransactions({ transactions = [] }) {
             </article>
           ))}
         </div>
+      )}
+      {error && <p className="mt-3 text-xs text-red-600">{error}</p>}
+      {hasMore && (
+        <button
+          type="button"
+          className="btn-ghost mt-3 w-full justify-center text-xs"
+          onClick={loadMore}
+          disabled={loading}
+        >
+          {loading ? "Loading transactions…" : "See more transactions"}
+        </button>
       )}
       <p className="mt-3 text-xs text-slate-400">
         Positive values show sales; purchases and returns are negative

@@ -27,6 +27,96 @@ const rng = (q) => ({
       }
     : {}),
 });
+const recentTransactions = ({
+  sales = [],
+  purchases = [],
+  returns = [],
+  products = [],
+  accounts = [],
+  ledger = [],
+  isStaff = false,
+}) => {
+  const productById = new Map(
+    products.map((product) => [String(product._id), product.name]),
+  );
+  const accountById = new Map(
+    accounts.map((account) => [String(account._id), account]),
+  );
+  const accountTypes = {
+    sale: ["sale_receipt", "customer_payment"],
+    purchase: ["supplier_payment"],
+    return: ["customer_refund"],
+  };
+  const transactions = [
+    ...sales.map((sale) => ({
+      id: `sale:${sale._id}`,
+      type: "sale",
+      date: sale.date,
+      reference: sale.invoice,
+      amountChange: sale.total,
+      products: sale.lines.map((line) => ({
+        name: productById.get(String(line.product)) || "Product",
+        qty: line.qty,
+        stockChange: -line.qty,
+      })),
+    })),
+    ...purchases.map((purchase) => ({
+      id: `purchase:${purchase._id}`,
+      type: "purchase",
+      date: purchase.date,
+      reference: purchase.number,
+      amountChange: -purchase.total,
+      products: purchase.lines.map((line) => ({
+        name: productById.get(String(line.product)) || "Product",
+        qty: line.qty,
+        stockChange: line.qty,
+      })),
+    })),
+    ...returns.map((returned) => ({
+      id: `return:${returned._id}`,
+      type: "return",
+      date: returned.date,
+      reference: returned.invoice,
+      amountChange: -returned.refundValue,
+      products: returned.lines.map((line) => ({
+        name: productById.get(String(line.product)) || "Product",
+        qty: line.qty,
+        stockChange: returned.restock ? line.qty : 0,
+      })),
+    })),
+  ].sort(
+    (a, b) =>
+      new Date(b.date) - new Date(a.date) ||
+      a.id.localeCompare(b.id),
+  );
+  transactions.forEach((transaction) => {
+    const movements = ledger.filter(
+      (entry) =>
+        entry.ref === transaction.reference &&
+        accountTypes[transaction.type].includes(entry.type) &&
+        !entry.reversed,
+    );
+    const byAccount = new Map();
+    movements.forEach((entry) => {
+      const account = accountById.get(String(entry.account));
+      if (!account) return;
+      const change = A.accountBalance(0, [entry]);
+      byAccount.set(
+        String(account._id),
+        (byAccount.get(String(account._id)) || 0) + change,
+      );
+    });
+    transaction.accountChanges = [...byAccount].map(([accountId, amount]) => ({
+      account: accountById.get(accountId).name,
+      amount,
+    }));
+  });
+  return isStaff
+    ? transactions
+        .filter((transaction) => transaction.type === "sale")
+        .map(({ accountChanges, ...transaction }) => transaction)
+    : transactions;
+};
 r.get(
   "/pnl",
   wrap(async (req, res) => {
@@ -37,6 +127,70 @@ r.get(
       Return.find(f).lean(),
     ]);
     res.json(A.profitAndLoss({ sales, expenses, returns }));
+  }),
+);
+r.get(
+  "/transactions",
+  wrap(async (req, res) => {
+    const offset = Number(req.query.offset || 0);
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > 10000)
+      return res.status(400).json({ error: "Invalid transaction offset" });
+    const limit = 20;
+    const count = offset + limit + 1;
+    const isStaff = req.user.role === "staff";
+    const [sales, purchases, returns] = await Promise.all([
+      Sale.find({ status: { $ne: "cancelled" } })
+        .sort("-date -_id")
+        .limit(count)
+        .lean(),
+      isStaff
+        ? []
+        : Purchase.find({ deleted: { $ne: true } })
+            .sort("-date -_id")
+            .limit(count)
+            .lean(),
+      isStaff ? [] : Return.find().sort("-date -_id").limit(count).lean(),
+    ]);
+    const page = recentTransactions({ sales, purchases, returns, isStaff })
+      .slice(offset, offset + limit + 1);
+    const hasMore = page.length > limit;
+    const transactions = page.slice(0, limit);
+    const references = transactions.map((transaction) => transaction.reference);
+    const pageIds = new Set(transactions.map((transaction) => transaction.id));
+    const pageProductIds = [
+      ...new Set(
+        [
+          ...sales
+            .filter((document) => pageIds.has(`sale:${document._id}`)),
+          ...purchases
+            .filter((document) => pageIds.has(`purchase:${document._id}`)),
+          ...returns
+            .filter((document) => pageIds.has(`return:${document._id}`)),
+        ]
+          .flatMap((document) => document.lines.map((line) => line.product)),
+      ),
+    ];
+    const [products, ledger] = await Promise.all([
+      Product.find({ _id: { $in: pageProductIds } }).lean(),
+      isStaff ? [] : Ledger.find({ ref: { $in: references } }).lean(),
+    ]);
+    const accounts = isStaff
+      ? []
+      : await Account.find({
+          _id: { $in: ledger.map((entry) => entry.account) },
+        }).lean();
+    const mapped = recentTransactions({
+      sales,
+      purchases,
+      returns,
+      products,
+      accounts,
+      ledger,
+      isStaff,
+    })
+      .slice(offset, offset + limit + 1)
+      .slice(0, limit);
+    res.json({ transactions: mapped, hasMore });
   }),
 );
 r.get(
@@ -63,13 +217,13 @@ r.get(
         Purchase.find({ deleted: { $ne: true } }).lean(),
         Sale.find({ status: { $ne: "cancelled" } })
           .sort("-date")
-          .limit(5)
+          .limit(6)
           .lean(),
         Purchase.find({ deleted: { $ne: true } })
           .sort("-date")
-          .limit(5)
+          .limit(6)
           .lean(),
-        Return.find().sort("-date").limit(5).lean(),
+        Return.find().sort("-date").limit(6).lean(),
         Expense.find(f).lean(),
         Return.find(f).lean(),
         Account.find().lean(),
@@ -104,83 +258,24 @@ r.get(
           (l) => (sold[l.product] = (sold[l.product] || 0) + l.qty),
         ),
       );
-    const recentTransactions = [
-      ...recentSales.map((sale) => ({
-        type: "sale",
-        date: sale.date,
-        reference: sale.invoice,
-        amountChange: sale.total,
-        products: sale.lines.map((line) => ({
-          name:
-            prods.find((product) => String(product._id) === String(line.product))
-              ?.name || "Product",
-          qty: line.qty,
-          stockChange: -line.qty,
-        })),
-      })),
-      ...recentPurchases.map((purchase) => ({
-        type: "purchase",
-        date: purchase.date,
-        reference: purchase.number,
-        amountChange: -purchase.total,
-        products: purchase.lines.map((line) => ({
-          name:
-            prods.find((product) => String(product._id) === String(line.product))
-              ?.name || "Product",
-          qty: line.qty,
-          stockChange: line.qty,
-        })),
-      })),
-      ...recentReturns.map((returned) => ({
-        type: "return",
-        date: returned.date,
-        reference: returned.invoice,
-        amountChange: -returned.refundValue,
-        products: returned.lines.map((line) => ({
-          name:
-            prods.find((product) => String(product._id) === String(line.product))
-              ?.name || "Product",
-          qty: line.qty,
-          stockChange: returned.restock ? line.qty : 0,
-        })),
-      })),
-    ]
-      .sort((a, b) => new Date(b.date) - new Date(a.date))
-      .slice(0, 5);
-    const accountTypes = {
-      sale: ["sale_receipt", "customer_payment"],
-      purchase: ["supplier_payment"],
-      return: ["customer_refund"],
-    };
-    recentTransactions.forEach((transaction) => {
-      const movements = tx.filter(
-        (entry) =>
-          entry.ref === transaction.reference &&
-          accountTypes[transaction.type].includes(entry.type) &&
-          !entry.reversed,
-      );
-      const byAccount = new Map();
-      movements.forEach((entry) => {
-        const accountId = String(entry.account);
-        const account = accts.find((item) => String(item._id) === accountId);
-        if (!account) return;
-        const balanceChange = A.accountBalance(0, [entry]);
-        byAccount.set(
-          accountId,
-          (byAccount.get(accountId) || 0) + balanceChange,
-        );
-      });
-      transaction.accountChanges = [...byAccount].map(([accountId, amount]) => ({
-        account: accts.find((item) => String(item._id) === accountId).name,
-        amount,
-      }));
-    });
+    const transactionList = recentTransactions({
+      sales: recentSales,
+      purchases: recentPurchases,
+      returns: recentReturns,
+      products: prods,
+      accounts: accts,
+      ledger: tx,
+      isStaff,
+    }).slice(0, 5);
     res.json({
-      recentTransactions: isStaff
-        ? recentTransactions
-            .filter((transaction) => transaction.type === "sale")
-            .map(({ accountChanges, ...transaction }) => transaction)
-        : recentTransactions,
+      recentTransactions: transactionList,
+      recentTransactionsHasMore:
+        recentTransactions({
+          sales: recentSales,
+          purchases: recentPurchases,
+          returns: recentReturns,
+          isStaff,
+        }).length > 5,
       ...(isStaff
         ? {
             revenue: pnl.netSales,

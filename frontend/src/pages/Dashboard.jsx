@@ -146,7 +146,10 @@ export default function Dashboard() {
             </div>
           </div>
           {!!d.lowStock.length && <LowStock products={d.lowStock} />}
-          <RecentTransactions transactions={d.recentTransactions} />
+          <RecentTransactions
+            transactions={d.recentTransactions}
+            hasMore={d.recentTransactionsHasMore}
+          />
           <div className="card">
             <div className="font-semibold text-navy mb-2">
               Business position today

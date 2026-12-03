@@ -43,7 +43,10 @@ export default function StaffDashboard() {
         </div>
       </div>
       <LowStock products={data.lowStock} />
-      <RecentTransactions transactions={data.recentTransactions} />
+      <RecentTransactions
+        transactions={data.recentTransactions}
+        hasMore={data.recentTransactionsHasMore}
+      />
     </div>
   );
 }
