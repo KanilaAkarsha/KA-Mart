@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { currentUser } from "../utils";
+import BrandLogo from "./BrandLogo";
 const nav = [
   ["/", "Dashboard", LayoutDashboard],
   ["/products", "Products", Package],
@@ -53,11 +54,9 @@ export default function Layout() {
         className={`app-sidebar ${open ? "flex" : "hidden"} md:flex w-full md:w-64 text-white md:min-h-screen shrink-0`}
       >
         <div className="sidebar-brand">
-          <img
-            src="/IMG_0843.PNG"
-            alt="KA Mart - Your One Stop Shopping Store"
-            className="h-12 w-full object-contain object-left"
-          />
+          <div className="sidebar-logo-shell">
+            <BrandLogo className="sidebar-logo" />
+          </div>
           <button
             className="sidebar-close md:hidden"
             onClick={() => setOpen(false)}
