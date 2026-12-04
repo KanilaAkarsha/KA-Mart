@@ -132,10 +132,6 @@ export default function Layout() {
           </button>
           <div className="header-brand">
             <BrandLogo className="header-logo" />
-            <span className="min-w-0">
-              <span className="header-eyebrow">RETAIL MANAGEMENT</span>
-              <span className="header-title">KA Mart</span>
-            </span>
           </div>
           <span className="header-status">
             <span className="status-dot" />

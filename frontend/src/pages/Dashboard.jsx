@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   LineChart,
   Line,
@@ -26,18 +26,34 @@ const Card = ({ t, v, hint }) => (
   </div>
 );
 export default function Dashboard() {
-  const P = presets();
+  const P = useMemo(() => presets(), []);
   const [range, setRange] = useState(P["This year"]);
   const [d, setD] = useState(null);
   const [err, setErr] = useState("");
   useEffect(() => {
+    const controller = new AbortController();
     setD(null);
     setErr("");
     api
-      .get(`/reports/dashboard?from=${range[0]}&to=${range[1]}`)
+      .get(`/reports/dashboard?from=${range[0]}&to=${range[1]}`, {
+        signal: controller.signal,
+      })
       .then((r) => setD(r.data))
-      .catch((e) => setErr(errMsg(e)));
+      .catch((e) => {
+        if (!controller.signal.aborted) setErr(errMsg(e));
+      });
+    return () => controller.abort();
   }, [range]);
+  const chartSeries = useMemo(
+    () =>
+      (d?.series || []).map((s) => ({
+        ...s,
+        sales: s.sales / 100,
+        expenses: s.expenses / 100,
+        profit: (s.sales - s.expenses) / 100,
+      })),
+    [d?.series],
+  );
   return (
     <div className="space-y-5 dashboard-page">
       <section className="dashboard-hero">
@@ -118,12 +134,7 @@ export default function Dashboard() {
               <div className="h-56">
                 <ResponsiveContainer>
                   <LineChart
-                    data={d.series.map((s) => ({
-                      ...s,
-                      sales: s.sales / 100,
-                      expenses: s.expenses / 100,
-                      profit: (s.sales - s.expenses) / 100,
-                    }))}
+                    data={chartSeries}
                   >
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="date" fontSize={11} />

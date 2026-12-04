@@ -89,7 +89,7 @@
   .sidebar-brand {
     position: relative;
     display: flex;
-    min-height: 88px;
+    min-height: 94px;
     align-items: center;
     padding: 14px 16px;
     border-bottom: 1px solid rgb(255 255 255 / 8%);
@@ -98,7 +98,7 @@
   .sidebar-logo-shell {
     display: flex;
     width: 100%;
-    height: 56px;
+    height: 62px;
     align-items: center;
     overflow: hidden;
     padding: 5px 9px;
@@ -239,7 +239,7 @@
     display: flex;
     min-width: 0;
     align-items: center;
-    gap: 11px;
+    gap: 0;
   }
 
   .header-brand-mark {
@@ -256,8 +256,8 @@
 
   .header-logo {
     display: block;
-    width: 112px;
-    height: 48px;
+    width: 136px;
+    height: 58px;
     flex: none;
     object-fit: contain;
   }
@@ -319,6 +319,15 @@
     margin-inline: auto;
   }
 
+  .workspace-loading {
+    display: grid;
+    min-height: 45vh;
+    place-items: center;
+    color: #718096;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
   .app-main > .max-w-xl,
   .app-main > .max-w-2xl,
   .app-main > .max-w-3xl {
@@ -328,6 +337,10 @@
   .app-main h1 {
     margin-block: 0;
     line-height: 1.2;
+    color: #142a48;
+    font-size: clamp(1.35rem, 2vw, 1.75rem);
+    font-weight: 750;
+    letter-spacing: -0.04em;
   }
 
   .app-main h2 {
@@ -336,11 +349,21 @@
   }
 
   .app-main .card {
+    border-radius: 17px;
     border-color: #e6ebf2;
     background-color: #fff;
     box-shadow:
-      0 2px 6px rgb(15 42 82 / 3%),
-      0 10px 24px rgb(15 42 82 / 2%);
+      0 2px 5px rgb(15 42 82 / 3%),
+      0 8px 20px rgb(15 42 82 / 3%);
+    transition:
+      border-color 160ms ease,
+      box-shadow 160ms ease,
+      transform 160ms ease;
+  }
+
+  .app-main .card:hover {
+    border-color: #d8e4de;
+    box-shadow: 0 10px 26px rgb(15 42 82 / 6%);
   }
 
   .app-main .card > h2,
@@ -354,6 +377,16 @@
     outline: none;
     border-color: #22a565;
     box-shadow: 0 0 0 4px rgb(34 165 101 / 11%);
+  }
+
+  .app-main button:not(.dashboard-preset):not(.mobile-menu):not(.sidebar-close),
+  .app-main select,
+  .app-main input,
+  .app-main textarea {
+    transition:
+      border-color 150ms ease,
+      box-shadow 150ms ease,
+      background-color 150ms ease;
   }
 
   .app-main textarea.input {
@@ -380,12 +413,16 @@
     border-top-right-radius: 10px;
   }
 
+  .app-main table thead th {
+    background: linear-gradient(180deg, #f8fafc, #f2f6f9);
+  }
+
   .app-main table tbody tr {
     transition: background-color 120ms ease;
   }
 
   .app-main table tbody tr:hover {
-    background: #f8fafc;
+    background: #f3faf6;
   }
 
   .app-main table tfoot tr {
@@ -412,6 +449,9 @@
     gap: 12px;
     overflow: hidden;
     padding: 18px;
+    background:
+      radial-gradient(ellipse at 100% 0%, rgb(34 165 101 / 6%), transparent 46%),
+      #fff !important;
   }
 
   .metric-card::before {
@@ -546,6 +586,26 @@
     font-weight: 600;
   }
 
+  .transaction-row + .transaction-row {
+    border-color: #edf1f5;
+  }
+
+  .transaction-row {
+    position: relative;
+    padding-left: 13px;
+  }
+
+  .transaction-row::before {
+    position: absolute;
+    top: 16px;
+    bottom: 16px;
+    left: 0;
+    width: 2px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #22a565, #d8eee1);
+    content: "";
+  }
+
   .login-shell {
     position: relative;
     overflow: hidden;
@@ -616,6 +676,11 @@
 
     .header-title {
       font-size: 16px;
+    }
+
+    .header-logo {
+      width: 112px;
+      height: 48px;
     }
 
     .header-logo {

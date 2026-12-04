@@ -75,9 +75,14 @@ export default function RecentTransactions({
   };
 
   return (
-    <section className="card">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="font-semibold text-navy">Recent transactions</h2>
+    <section className="card recent-transactions-card">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-semibold text-navy">Recent transactions</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Latest sales, purchases and account activity
+          </p>
+        </div>
         <label className="flex items-center gap-2 text-xs text-slate-500">
           Order by
           <select
@@ -99,7 +104,7 @@ export default function RecentTransactions({
           {transactions.map((transaction, index) => (
             <article
               key={transaction.id || `${transaction.type}-${transaction.reference}-${index}`}
-              className="py-3 first:pt-0 last:pb-0"
+              className="transaction-row py-3 first:pt-0 last:pb-0"
             >
               <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
                 <div>
