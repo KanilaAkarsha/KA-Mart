@@ -6,6 +6,7 @@ const {
   Return,
   Account,
   Ledger,
+  Loan,
   DailyClosing,
   Settings,
 } = require("../models/Trade");
@@ -318,6 +319,7 @@ r.get(
       accts,
       tx,
       prods,
+      loans,
       settings,
     ] = await Promise.all([
         Sale.find(f).lean(),
@@ -337,17 +339,22 @@ r.get(
         Account.find().lean(),
         Ledger.find().lean(),
         Product.find().lean(),
+        Loan.find().lean(),
         Settings.findById("main").lean(),
       ]);
     const lowStockDefault = settings?.lowStockDefault ?? 5;
     const isStaff = req.user.role === "staff";
     const pnl = A.profitAndLoss({ sales, expenses, returns });
+    const ledgerByAccount = new Map();
+    tx.forEach((entry) => {
+      const accountId = String(entry.account);
+      const entries = ledgerByAccount.get(accountId) || [];
+      entries.push(entry);
+      ledgerByAccount.set(accountId, entries);
+    });
     const bal = accts.map((a) => ({
       ...a,
-      balance: A.accountBalance(
-        a.opening,
-        tx.filter((t) => String(t.account) === String(a._id)),
-      ),
+      balance: A.accountBalance(a.opening, ledgerByAccount.get(String(a._id)) || []),
     }));
     const series = {};
     const bump = (d, k, v) => {
@@ -402,12 +409,16 @@ r.get(
             ...pnl,
             revenue: pnl.netSales,
             cashBalance: bal
-              .filter((a) => a.type === "cash")
+              .filter((a) => !a.archived && a.type === "cash")
               .reduce((a, b) => a + b.balance, 0),
             bankBalance: bal
-              .filter((a) => a.type !== "cash")
+              .filter((a) => !a.archived && a.type !== "cash")
               .reduce((a, b) => a + b.balance, 0),
+            accountBalances: bal
+              .filter((a) => !a.archived)
+              .map(({ name, type, balance }) => ({ name, type, balance })),
             inventoryValue: A.inventoryValue(prods),
+            inventoryUnits: prods.reduce((sum, product) => sum + product.qty, 0),
             supplierOutstanding: purchases.reduce(
               (a, p) => a + p.total - p.paid,
               0,
@@ -415,6 +426,12 @@ r.get(
             customerOutstanding: allSales
               .filter((s) => s.status !== "cancelled")
               .reduce((a, s) => a + s.total - s.paid, 0),
+            loanReceivables: loans
+              .filter((loan) => loan.direction === "lent")
+              .reduce((sum, loan) => sum + loan.principal - loan.paid, 0),
+            loanPayables: loans
+              .filter((loan) => loan.direction === "borrowed")
+              .reduce((sum, loan) => sum + loan.principal - loan.paid, 0),
             totalProducts: prods.length,
             lowStock: prods
               .filter((p) => p.qty <= lowStockDefault)

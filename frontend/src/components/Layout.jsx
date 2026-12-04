@@ -131,7 +131,8 @@ export default function Layout() {
             <Menu size={21} />
           </button>
           <div className="header-brand">
-            <BrandLogo className="header-logo" />
+            <span className="header-business-label">BUSINESS</span>
+            <span className="header-title">Management</span>
           </div>
           <span className="header-status">
             <span className="status-dot" />

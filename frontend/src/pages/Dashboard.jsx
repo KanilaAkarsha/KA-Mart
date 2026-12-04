@@ -54,6 +54,17 @@ export default function Dashboard() {
       })),
     [d?.series],
   );
+  const position = useMemo(() => {
+    if (!d) return null;
+    const assets =
+      d.cashBalance +
+      d.bankBalance +
+      d.inventoryValue +
+      d.customerOutstanding +
+      (d.loanReceivables || 0);
+    const liabilities = d.supplierOutstanding + (d.loanPayables || 0);
+    return { assets, liabilities, net: assets - liabilities };
+  }, [d]);
   return (
     <div className="space-y-5 dashboard-page">
       <section className="dashboard-hero">
@@ -175,56 +186,103 @@ export default function Dashboard() {
             transactions={d.recentTransactions}
             hasMore={d.recentTransactionsHasMore}
           />
-          <div className="card">
-            <div className="font-semibold text-navy mb-2">
-              Business position today
-            </div>
-            {[
-              ["Cash in hand", d.cashBalance],
-              ["Bank & other accounts", d.bankBalance],
-              ["Inventory (at cost)", d.inventoryValue],
-              ["Customers owe you", d.customerOutstanding],
-            ].map(([l, v]) => (
-              <div
-                key={l}
-                className="flex justify-between text-sm py-1 border-b border-slate-100"
-              >
-                <span>{l}</span>
-                <span className="tabular-nums">{rs(v)}</span>
+          <section className="business-position">
+            <header className="position-hero">
+              <div>
+                <span className="position-eyebrow">FINANCIAL SNAPSHOT</span>
+                <h2>Business position today</h2>
+                <p>What the business owns and is owed, less what it owes.</p>
               </div>
-            ))}
-            <div className="flex justify-between text-sm py-1 border-b border-slate-100 font-semibold">
-              <span>Total assets</span>
-              <span className="tabular-nums">
-                {rs(
-                  d.cashBalance +
-                    d.bankBalance +
-                    d.inventoryValue +
-                    d.customerOutstanding,
-                )}
-              </span>
+              <div className="position-net">
+                <span>Net position</span>
+                <strong>{rs(position.net)}</strong>
+                <small>Assets − liabilities</small>
+              </div>
+            </header>
+
+            <div className="position-summary-grid">
+              <div className="position-summary-card assets-summary">
+                <span>Total assets</span>
+                <strong>{rs(position.assets)}</strong>
+                <small>Across accounts, stock and receivables</small>
+              </div>
+              <div className="position-summary-card liabilities-summary">
+                <span>Total liabilities</span>
+                <strong>{rs(position.liabilities)}</strong>
+                <small>Supplier balances and borrowed loans</small>
+              </div>
             </div>
-            <div className="flex justify-between text-sm py-1 border-b border-slate-100">
-              <span>− You owe suppliers</span>
-              <span className="tabular-nums">{rs(d.supplierOutstanding)}</span>
+
+            <div className="position-detail-grid">
+              <div className="position-detail-panel">
+                <div className="position-panel-heading">
+                  <span className="position-icon asset-icon">＋</span>
+                  <div>
+                    <h3>Assets</h3>
+                    <p>Resources available to the business</p>
+                  </div>
+                  <strong>{rs(position.assets)}</strong>
+                </div>
+                <div className="position-lines">
+                  <div className="position-line position-line-total">
+                    <span>Cash in hand</span><strong>{rs(d.cashBalance)}</strong>
+                  </div>
+                  {d.accountBalances?.filter((account) => account.type === "cash").map((account) => (
+                    <div className="position-line position-line-sub" key={account.name}>
+                      <span>{account.name}</span><span>{rs(account.balance)}</span>
+                    </div>
+                  ))}
+                  <div className="position-line position-line-total">
+                    <span>Bank & other accounts</span><strong>{rs(d.bankBalance)}</strong>
+                  </div>
+                  {d.accountBalances?.filter((account) => account.type !== "cash").map((account) => (
+                    <div className="position-line position-line-sub" key={account.name}>
+                      <span>{account.name}</span><span>{rs(account.balance)}</span>
+                    </div>
+                  ))}
+                  <div className="position-line position-line-total">
+                    <span>Inventory at cost</span><strong>{rs(d.inventoryValue)}</strong>
+                  </div>
+                  <div className="position-line position-line-sub">
+                    <span>{d.inventoryUnits || 0} units across {d.totalProducts} products</span>
+                    <span>Stock on hand</span>
+                  </div>
+                  <div className="position-line position-line-total">
+                    <span>Customer receivables</span><strong>{rs(d.customerOutstanding)}</strong>
+                  </div>
+                  <div className="position-line position-line-total">
+                    <span>Loans given · outstanding</span><strong>{rs(d.loanReceivables || 0)}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="position-detail-panel liabilities-panel">
+                <div className="position-panel-heading">
+                  <span className="position-icon liability-icon">−</span>
+                  <div>
+                    <h3>Liabilities</h3>
+                    <p>Balances the business needs to repay</p>
+                  </div>
+                  <strong>{rs(position.liabilities)}</strong>
+                </div>
+                <div className="position-lines">
+                  <div className="position-line position-line-total">
+                    <span>Supplier payables</span><strong>{rs(d.supplierOutstanding)}</strong>
+                  </div>
+                  <div className="position-line position-line-sub">
+                    <span>Outstanding supplier bills</span><span>To be paid</span>
+                  </div>
+                  <div className="position-line position-line-total">
+                    <span>Loans borrowed · outstanding</span><strong>{rs(d.loanPayables || 0)}</strong>
+                  </div>
+                  <div className="position-note">
+                    <span>Position is a balance snapshot, not profit.</span>
+                    <span>Inventory is valued at recorded cost.</span>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div className="flex justify-between py-2 font-bold text-navy">
-              <span>Net position</span>
-              <span className="tabular-nums">
-                {rs(
-                  d.cashBalance +
-                    d.bankBalance +
-                    d.inventoryValue +
-                    d.customerOutstanding -
-                    d.supplierOutstanding,
-                )}
-              </span>
-            </div>
-            <p className="text-xs text-slate-500">
-              A snapshot of what the business holds minus what it owes. It is
-              not profit.
-            </p>
-          </div>
+          </section>
         </>
       )}
     </div>
