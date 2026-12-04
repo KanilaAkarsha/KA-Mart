@@ -1610,6 +1610,13 @@
     height: 42px;
   }
 
+  .login-brand-image {
+    display: block;
+    width: min(100%, 300px);
+    max-height: 72px;
+    object-fit: contain;
+  }
+
   .document-card {
     border-color: #e4e9f0;
     border-radius: 18px;

@@ -36,10 +36,7 @@ export default function Login() {
       >
         <div className="space-y-4 text-center">
           <div className="mx-auto flex w-full items-center justify-center rounded-2xl border border-slate-100 bg-white px-4 py-2 shadow-sm">
-            <BrandLogo
-              className="login-brandmark"
-              fallbackTitle="Business Management"
-            />
+            <BrandLogo className="login-brand-image" />
           </div>
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">
