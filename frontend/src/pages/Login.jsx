@@ -9,9 +9,11 @@ export default function Login() {
   const [f, set] = useState({ email: "", password: "" });
   const [businessName, setBusinessName] = useState("");
   const [err, setErr] = useState("");
+  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleClientId, setGoogleClientId] = useState("");
-  const [createBusiness, setCreateBusiness] = useState(false);
+  const [step, setStep] = useState("login");
+  const [registrationToken, setRegistrationToken] = useState("");
   const googleButton = useRef(null);
   const googleHandler = useRef(null);
   const navigate = useNavigate();
@@ -23,18 +25,17 @@ export default function Login() {
   };
   const googleSignIn = async (credential) => {
     if (loading) return;
-    if (createBusiness && !businessName.trim()) {
-      setErr("Enter a business name to create your business");
-      return;
-    }
     setLoading(true);
     setErr("");
     try {
-      const r = await api.post("/auth/google", {
-        idToken: credential,
-        ...(createBusiness ? { businessName } : {}),
-      });
-      establishSession(r.data);
+      const r = await api.post("/auth/google", { idToken: credential });
+      if (r.data.businessRequired) {
+        setRegistrationToken(r.data.registrationToken);
+        setStep("business");
+        setNotice("");
+      } else {
+        establishSession(r.data);
+      }
     } catch (x) {
       setErr(errMsg(x));
     } finally {
@@ -56,7 +57,12 @@ export default function Login() {
     if (!googleClientId) return undefined;
     let active = true;
     const renderGoogleButton = () => {
-      if (!active || !window.google?.accounts?.id || !googleButton.current)
+      if (
+        !active ||
+        step !== "login" ||
+        !window.google?.accounts?.id ||
+        !googleButton.current
+      )
         return;
       window.google.accounts.id.initialize({
         client_id: googleClientId,
@@ -67,9 +73,9 @@ export default function Login() {
         type: "standard",
         theme: "outline",
         size: "large",
-        text: createBusiness ? "signup_with" : "continue_with",
+        text: "continue_with",
         shape: "rectangular",
-        width: 280,
+        width: 320,
       });
     };
     let script = document.querySelector("script[data-google-identity]");
@@ -89,15 +95,26 @@ export default function Login() {
       active = false;
       script?.removeEventListener("load", renderGoogleButton);
     };
-  }, [googleClientId, createBusiness]);
+  }, [googleClientId, step]);
   const submit = async (e) => {
     e.preventDefault();
     if (loading) return;
     setLoading(true);
     setErr("");
     try {
-      const r = await api.post("/auth/login", f);
-      establishSession(r.data);
+      if (step === "business") {
+        await api.post("/auth/google/create-business", {
+          registrationToken,
+          businessName,
+        });
+        setRegistrationToken("");
+        setBusinessName("");
+        setStep("login");
+        setNotice("Business created. Sign in with Google to continue.");
+      } else {
+        const r = await api.post("/auth/login", f);
+        establishSession(r.data);
+      }
     } catch (x) {
       setErr(errMsg(x));
     } finally {
@@ -106,17 +123,33 @@ export default function Login() {
   };
   return (
     <div className="login-shell min-h-screen flex items-center justify-center p-4">
-      <form onSubmit={submit} className="login-card card w-full max-w-sm space-y-3">
+      <form
+        onSubmit={submit}
+        className="login-card card w-full max-w-sm space-y-3"
+      >
         <div className="text-center">
           <BrandLogo className="mx-auto w-full max-w-[280px] h-auto" />
           {(settings.logoUrl || settings.businessName !== "KA Mart") && (
             <p className="font-semibold">{settings.businessName}</p>
           )}
-          <p className="login-caption">Retail management workspace</p>
+          <p className="login-caption">
+            {step === "business"
+              ? "Set up your business workspace"
+              : "Retail management workspace"}
+          </p>
         </div>
         {err && <div className="text-sm text-red-600">{err}</div>}
-        {createBusiness ? (
+        {notice && (
+          <div className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+            {notice}
+          </div>
+        )}
+        {step === "business" ? (
           <>
+            <p className="text-sm text-slate-600">
+              Your Google account is verified. Choose a business name to create
+              a private workspace.
+            </p>
             <label className="block">
               <span className="lbl">Business name</span>
               <input
@@ -128,16 +161,22 @@ export default function Login() {
                 required
               />
             </label>
-            <div className="flex justify-center" ref={googleButton} />
-            {!googleClientId && (
-              <p className="text-xs text-slate-500 text-center">
-                Google sign-in is not configured yet.
-              </p>
-            )}
+            <button
+              className="btn w-full justify-center"
+              disabled={loading || !registrationToken}
+              aria-busy={loading}
+            >
+              {loading ? "Creating business…" : "Create business"}
+            </button>
             <button
               type="button"
               className="btn-ghost w-full justify-center"
-              onClick={() => setCreateBusiness(false)}
+              disabled={loading}
+              onClick={() => {
+                setRegistrationToken("");
+                setStep("login");
+                setErr("");
+              }}
             >
               Back to sign in
             </button>
@@ -169,17 +208,21 @@ export default function Login() {
             </button>
             {googleClientId && (
               <>
-                <div className="text-center text-xs text-slate-500">or</div>
-                <div className="flex justify-center" ref={googleButton} />
+                <div className="flex items-center gap-3 py-1">
+                  <span className="h-px flex-1 bg-slate-200" />
+                  <span className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                    or continue securely
+                  </span>
+                  <span className="h-px flex-1 bg-slate-200" />
+                </div>
+                <div className="flex justify-center rounded-xl border border-slate-200 bg-white p-2 shadow-sm" ref={googleButton} />
               </>
             )}
-            <button
-              type="button"
-              className="btn-ghost w-full justify-center"
-              onClick={() => setCreateBusiness(true)}
-            >
-              Create a business
-            </button>
+            {!googleClientId && (
+              <p className="text-center text-xs text-slate-500">
+                Google sign-in is not configured.
+              </p>
+            )}
           </>
         )}
       </form>

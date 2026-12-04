@@ -81,10 +81,7 @@ r.post(
   "/google",
   wrap(async (req, res) => {
     const body = z
-      .object({
-        idToken: z.string().min(1).max(8192),
-        businessName: z.string().trim().min(1).max(100).optional(),
-      })
+      .object({ idToken: z.string().min(1).max(8192) })
       .parse(req.body);
     const clientId = process.env.GOOGLE_CLIENT_ID;
     if (!clientId)
@@ -108,10 +105,6 @@ r.post(
 
     let user = await User.findOne({ email: identity.email.toLowerCase() });
     if (user) {
-      if (body.businessName)
-        return res.status(409).json({
-          error: "This Google account already has access to a business. Sign in instead.",
-        });
       if (user.googleId && user.googleId !== identity.sub)
         return res.status(409).json({ error: "This email is linked to another Google account" });
       user.googleId = identity.sub;
@@ -119,16 +112,58 @@ r.post(
       return createSession(req, res, user);
     }
 
-    if (!body.businessName)
-      return res.status(400).json({ error: "Enter a business name to create your business" });
+    return res.status(202).json({
+      businessRequired: true,
+      registrationToken: jwt.sign(
+        {
+          purpose: "business-registration",
+          sub: identity.sub,
+          email: identity.email.toLowerCase(),
+          name: identity.name || "",
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: "10m" },
+      ),
+    });
+  }),
+);
+r.post(
+  "/google/create-business",
+  wrap(async (req, res) => {
+    const body = z
+      .object({
+        registrationToken: z.string().min(1).max(4096),
+        businessName: z.string().trim().min(1).max(100),
+      })
+      .parse(req.body);
+    let registration;
+    try {
+      registration = jwt.verify(body.registrationToken, process.env.JWT_SECRET);
+    } catch {
+      return res
+        .status(401)
+        .json({ error: "Google verification expired. Start again from sign in." });
+    }
+    if (
+      registration.purpose !== "business-registration" ||
+      !registration.sub ||
+      !registration.email
+    )
+      return res.status(401).json({ error: "Invalid business registration" });
+    if (await User.findOne({ email: registration.email }))
+      return res.status(409).json({
+        error: "This Google account already has access to a business. Sign in instead.",
+      });
+
     const businessId = new mongoose.Types.ObjectId().toString();
     await Business.create({ _id: businessId, name: body.businessName });
+    let user;
     try {
       user = await runInBusiness(businessId, async () =>
         User.create({
-          name: identity.name || body.businessName,
-          email: identity.email.toLowerCase(),
-          googleId: identity.sub,
+          name: registration.name || body.businessName,
+          email: registration.email,
+          googleId: registration.sub,
           passwordHash: await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 12),
           role: "admin",
         }),
@@ -155,7 +190,10 @@ r.post(
       await Business.deleteOne({ _id: businessId });
       throw error;
     }
-    return createSession(req, res, user);
+    return res.status(201).json({
+      businessName: body.businessName,
+      message: "Business created. Sign in with Google to continue.",
+    });
   }),
 );
 r.post(
