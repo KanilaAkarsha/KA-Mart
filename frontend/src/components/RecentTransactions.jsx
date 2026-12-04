@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import api, { errMsg } from "../api";
 import { rs } from "../utils";
 
@@ -7,6 +7,20 @@ const labels = {
   purchase: "Purchase",
   return: "Return",
   account: "Account update",
+};
+
+const removeLinkedAccountDuplicates = (transactions) => {
+  const documentReferences = new Set(
+    transactions
+      .filter((transaction) => transaction.type !== "account")
+      .map((transaction) => transaction.reference?.trim().toUpperCase())
+      .filter(Boolean),
+  );
+  return transactions.filter(
+    (transaction) =>
+      transaction.type !== "account" ||
+      !documentReferences.has(transaction.reference?.trim().toUpperCase()),
+  );
 };
 
 export default function RecentTransactions({
@@ -18,10 +32,12 @@ export default function RecentTransactions({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [sortBy, setSortBy] = useState("account");
+  const pageOffset = useRef(initialTransactions.length);
 
   useEffect(() => {
-    setTransactions(initialTransactions);
+    setTransactions(removeLinkedAccountDuplicates(initialTransactions));
     setHasMore(initiallyHasMore);
+    pageOffset.current = initialTransactions.length;
   }, [initialTransactions, initiallyHasMore]);
 
   const loadMore = async () => {
@@ -29,9 +45,12 @@ export default function RecentTransactions({
     setError("");
     try {
       const { data } = await api.get("/reports/transactions", {
-        params: { offset: transactions.length, sort: sortBy },
+        params: { offset: pageOffset.current, sort: sortBy },
       });
-      setTransactions((current) => [...current, ...data.transactions]);
+      pageOffset.current += data.transactions.length;
+      setTransactions((current) =>
+        removeLinkedAccountDuplicates([...current, ...data.transactions]),
+      );
       setHasMore(data.hasMore);
     } catch (e) {
       setError(errMsg(e));
@@ -47,10 +66,15 @@ export default function RecentTransactions({
       const { data } = await api.get("/reports/transactions", {
         params: { offset: 0, sort: sortBy },
       });
-      setTransactions(data.transactions.slice(0, 5));
+      pageOffset.current = Math.min(5, data.transactions.length);
+      setTransactions(
+        removeLinkedAccountDuplicates(data.transactions).slice(0, 5),
+      );
       setHasMore(data.hasMore || data.transactions.length > 5);
     } catch (e) {
-      setTransactions((current) => current.slice(0, 5));
+      setTransactions((current) =>
+        removeLinkedAccountDuplicates(current).slice(0, 5),
+      );
       setError(errMsg(e));
     } finally {
       setLoading(false);
@@ -65,7 +89,10 @@ export default function RecentTransactions({
       const { data } = await api.get("/reports/transactions", {
         params: { offset: 0, sort: value },
       });
-      setTransactions(data.transactions.slice(0, 5));
+      pageOffset.current = Math.min(5, data.transactions.length);
+      setTransactions(
+        removeLinkedAccountDuplicates(data.transactions).slice(0, 5),
+      );
       setHasMore(data.hasMore || data.transactions.length > 5);
     } catch (e) {
       setError(errMsg(e));
