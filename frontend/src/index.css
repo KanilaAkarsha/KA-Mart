@@ -475,6 +475,52 @@
     border-color: #cbd7e0;
   }
 
+  .app-main select.input:not([multiple]) {
+    min-height: 42px;
+    padding-right: 38px;
+    appearance: none;
+    background-color: #fff;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2367788c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 14px;
+    color: #29415a;
+    cursor: pointer;
+    line-height: 1.25;
+    text-align: left;
+  }
+
+  .app-main select.input.w-auto {
+    width: auto;
+    min-width: 160px;
+    max-width: 100%;
+  }
+
+  .app-main select.input:required:invalid {
+    color: #9aa6b2;
+  }
+
+  .app-main select.input option {
+    background: #fff;
+    color: #29415a;
+  }
+
+  .app-main select.input:disabled {
+    background-color: #f4f6f8;
+    color: #9aa6b2;
+    cursor: not-allowed;
+    opacity: 0.8;
+  }
+
+  .recent-transactions-card select.input.w-auto {
+    min-height: 36px;
+    min-width: 0;
+    padding-top: 5px;
+    padding-bottom: 5px;
+    padding-left: 10px;
+    font-size: 11px;
+  }
+
   .app-main .card > h2,
   .app-main .card > .font-semibold:first-child {
     color: #172b4d;
