@@ -131,9 +131,7 @@ export default function Layout() {
             <Menu size={21} />
           </button>
           <div className="header-brand">
-            <span className="header-brand-mark">
-              <Package size={18} />
-            </span>
+            <BrandLogo className="header-logo" />
             <span className="min-w-0">
               <span className="header-eyebrow">RETAIL MANAGEMENT</span>
               <span className="header-title">KA Mart</span>

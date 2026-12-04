@@ -32,37 +32,51 @@ export default function Dashboard() {
   const [err, setErr] = useState("");
   useEffect(() => {
     setD(null);
+    setErr("");
     api
       .get(`/reports/dashboard?from=${range[0]}&to=${range[1]}`)
       .then((r) => setD(r.data))
       .catch((e) => setErr(errMsg(e)));
   }, [range]);
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-bold text-navy mr-auto">Dashboard</h1>
-        {Object.entries(P).map(([k, v]) => (
-          <button
-            key={k}
-            className={range === v ? "btn" : "btn-ghost"}
-            onClick={() => setRange(v)}
-          >
-            {k}
-          </button>
-        ))}
-        <input
-          type="date"
-          className="input w-auto"
-          value={range[0]}
-          onChange={(e) => setRange([e.target.value, range[1]])}
-        />
-        <input
-          type="date"
-          className="input w-auto"
-          value={range[1]}
-          onChange={(e) => setRange([range[0], e.target.value])}
-        />
-      </div>
+    <div className="space-y-5 dashboard-page">
+      <section className="dashboard-hero">
+        <div className="dashboard-heading">
+          <span className="dashboard-kicker">KA MART · BUSINESS OVERVIEW</span>
+          <h1 className="text-2xl font-bold text-navy">Dashboard</h1>
+          <p>Sales, cash position and account activity at a glance.</p>
+        </div>
+        <div className="dashboard-filters">
+          <div className="dashboard-presets">
+            {Object.entries(P).map(([k, v]) => (
+              <button
+                key={k}
+                className={range === v ? "dashboard-preset active" : "dashboard-preset"}
+                onClick={() => setRange(v)}
+              >
+                {k}
+              </button>
+            ))}
+          </div>
+          <div className="dashboard-dates">
+            <input
+              type="date"
+              className="input w-auto"
+              aria-label="From date"
+              value={range[0]}
+              onChange={(e) => setRange([e.target.value, range[1]])}
+            />
+            <span>to</span>
+            <input
+              type="date"
+              className="input w-auto"
+              aria-label="To date"
+              value={range[1]}
+              onChange={(e) => setRange([range[0], e.target.value])}
+            />
+          </div>
+        </div>
+      </section>
       {err && <div className="text-red-600 text-sm">{err}</div>}
       {!d ? (
         !err && <div>Loading…</div>

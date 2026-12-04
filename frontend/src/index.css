@@ -254,6 +254,14 @@
     color: #168451;
   }
 
+  .header-logo {
+    display: block;
+    width: 112px;
+    height: 48px;
+    flex: none;
+    object-fit: contain;
+  }
+
   .header-eyebrow {
     display: block;
     margin: 0 0 2px;
@@ -426,6 +434,118 @@
     line-height: 1.15;
   }
 
+  .dashboard-page {
+    color: #172b4d;
+  }
+
+  .dashboard-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 22px 24px;
+    border: 1px solid #dce9e3;
+    border-radius: 20px;
+    background:
+      radial-gradient(ellipse at 90% 0%, rgb(34 165 101 / 12%), transparent 42%),
+      linear-gradient(115deg, #fff 0%, #f4faf6 100%);
+    box-shadow: 0 8px 24px rgb(15 42 82 / 4%);
+  }
+
+  .dashboard-heading h1 {
+    margin-top: 5px;
+    font-size: 28px;
+    letter-spacing: -0.04em;
+  }
+
+  .dashboard-heading p {
+    margin: 5px 0 0;
+    color: #728198;
+    font-size: 13px;
+  }
+
+  .dashboard-kicker {
+    color: #168451;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.13em;
+  }
+
+  .dashboard-filters {
+    display: grid;
+    justify-items: end;
+    gap: 9px;
+  }
+
+  .dashboard-presets,
+  .dashboard-dates {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .dashboard-preset {
+    padding: 7px 10px;
+    border: 1px solid #e3e9ee;
+    border-radius: 9px;
+    background: rgb(255 255 255 / 75%);
+    color: #627189;
+    font-size: 11px;
+    font-weight: 650;
+    transition: 150ms ease;
+  }
+
+  .dashboard-preset:hover {
+    border-color: #b5dbc5;
+    color: #168451;
+  }
+
+  .dashboard-preset.active {
+    border-color: #168451;
+    background: #168451;
+    color: #fff;
+    box-shadow: 0 3px 9px rgb(22 132 81 / 18%);
+  }
+
+  .dashboard-dates {
+    color: #93a0b0;
+    font-size: 11px;
+  }
+
+  .dashboard-dates .input {
+    padding: 7px 9px;
+    border-radius: 9px;
+    font-size: 11px;
+  }
+
+  .actual-movement {
+    padding: 9px 11px;
+    border: 1px solid #e5eee8;
+    border-radius: 10px;
+    background: #f7fbf8;
+  }
+
+  .actual-movement-label {
+    color: #526c5e;
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: 0.035em;
+    text-transform: uppercase;
+  }
+
+  .movement-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 8px;
+    border: 1px solid #e1ebe4;
+    border-radius: 8px;
+    background: #fff;
+    font-weight: 600;
+  }
+
   .login-shell {
     position: relative;
     overflow: hidden;
@@ -496,6 +616,33 @@
 
     .header-title {
       font-size: 16px;
+    }
+
+    .header-logo {
+      width: 94px;
+      height: 42px;
+    }
+
+    .dashboard-hero {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 16px;
+      padding: 18px;
+    }
+
+    .dashboard-filters {
+      width: 100%;
+      justify-items: start;
+    }
+
+    .dashboard-presets,
+    .dashboard-dates {
+      justify-content: flex-start;
+    }
+
+    .dashboard-dates .input {
+      min-width: 0;
+      width: 132px;
     }
 
     .header-eyebrow {

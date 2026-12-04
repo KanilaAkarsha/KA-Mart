@@ -125,12 +125,16 @@ export default function RecentTransactions({
                   </time>
                 </div>
                 <span
-                  className={`text-sm font-semibold tabular-nums ${
+                  title="Document value; account movements below show the money actually received or paid."
+                  className={`text-right text-sm font-semibold tabular-nums ${
                     transaction.amountChange < 0
                       ? "text-red-600"
                       : "text-green-700"
                   }`}
                 >
+                  <span className="block text-[10px] font-medium text-slate-400">
+                    Document value
+                  </span>
                   {transaction.amountChange < 0 ? "−" : "+"}
                   {rs(Math.abs(transaction.amountChange))}
                 </span>
@@ -151,29 +155,35 @@ export default function RecentTransactions({
                 </ul>
               )}
               {transaction.accountChanges && (
-                <div className="mt-2 text-xs text-slate-600">
-                  <span className="font-medium">Actual account movement: </span>
+                <div className="actual-movement mt-2 text-xs text-slate-600">
+                  <span className="actual-movement-label">
+                    Cash / account movement
+                  </span>
                   {transaction.accountChanges.length ? (
-                    transaction.accountChanges.map((change, changeIndex) => (
-                      <span key={`${change.account}-${changeIndex}`}>
-                        {changeIndex > 0 && " · "}
-                        {change.account}{" "}
+                    <div className="mt-1 flex flex-wrap gap-2">
+                      {transaction.accountChanges.map((change, changeIndex) => (
                         <span
-                          className={
-                            change.amount < 0
-                              ? "text-red-600"
-                              : "text-green-700"
-                          }
+                          className="movement-chip"
+                          key={`${change.account}-${changeIndex}`}
                         >
-                          {change.amount < 0 ? "−" : "+"}
-                          {rs(Math.abs(change.amount))}
+                          <span>{change.account}</span>
+                          <span
+                            className={
+                              change.amount < 0
+                                ? "text-red-600"
+                                : "text-green-700"
+                            }
+                          >
+                            {change.amount < 0 ? "−" : "+"}
+                            {rs(Math.abs(change.amount))}
+                          </span>
                         </span>
-                      </span>
-                    ))
+                      ))}
+                    </div>
                   ) : (
-                    <span className="text-slate-400">
+                    <div className="mt-1 text-slate-400">
                       No money moved through an account
-                    </span>
+                    </div>
                   )}
                 </div>
               )}
@@ -197,9 +207,9 @@ export default function RecentTransactions({
         </button>
       )}
       <p className="mt-3 text-xs text-slate-400">
-        Amounts show transaction or account balance changes; they may differ
-        from cash received. Stock changes show units added to or removed from
-        inventory.
+        Document values show the sale, purchase or refund total. Account
+        movements show money actually received or paid. Stock changes show units
+        added to or removed from inventory.
       </p>
     </section>
   );
