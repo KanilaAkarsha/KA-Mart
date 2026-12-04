@@ -227,6 +227,7 @@ exports.Settings = model(
   new Schema({
     _id: { type: String, default: "main" },
     businessName: { type: String, default: "KA Mart" },
+    logoUrl: { type: String, default: "" },
     address: String,
     phone: String,
     whatsapp: String,

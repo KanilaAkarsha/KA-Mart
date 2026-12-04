@@ -4,13 +4,13 @@ import api from "../api";
 import { rs, ymd } from "../utils";
 import BrandLogo from "../components/BrandLogo";
 import { SkeletonPanel } from "../components/LoadingSkeleton";
+import { useBusinessSettings } from "../components/BusinessSettings";
 export default function Invoice() {
   const { id } = useParams();
+  const { settings } = useBusinessSettings();
   const [s, setS] = useState(null);
-  const [b, setB] = useState({});
   useEffect(() => {
     api.get(`/sales/${id}`).then((r) => setS(r.data));
-    api.get("/settings").then((r) => setB(r.data));
   }, [id]);
   if (!s)
     return (
@@ -28,13 +28,17 @@ export default function Invoice() {
       <div className="flex justify-between">
         <div>
           <BrandLogo className="w-56 h-auto" />
-          {b.businessName && b.businessName !== "KA Mart" && (
-            <div className="text-sm font-semibold text-navy">{b.businessName}</div>
-          )}
+          {(settings.logoUrl || settings.businessName !== "KA Mart") &&
+            settings.businessName && (
+              <div className="text-sm font-semibold text-navy">
+                {settings.businessName}
+              </div>
+            )}
           <div className="text-sm">
-            {b.address}
+            {settings.address}
             <br />
-            {b.phone} {b.whatsapp && `· WhatsApp ${b.whatsapp}`}
+            {settings.phone}{" "}
+            {settings.whatsapp && `· WhatsApp ${settings.whatsapp}`}
           </div>
         </div>
         <div className="text-right">

@@ -371,6 +371,57 @@ r.get(
     ),
   ),
 );
+r.put(
+  "/settings/logo",
+  adminOnly,
+  upload(2).single("logo"),
+  wrap(async (req, res) => {
+    if (!req.file) return res.status(400).json({ error: "Logo file required" });
+    const ext = sniff(req.file.buffer);
+    if (!["jpg", "png", "webp"].includes(ext))
+      return res.status(400).json({ error: "Logo must be JPG, PNG or WebP" });
+    const filename = `business-logo-${crypto.randomBytes(16).toString("hex")}.${ext}`;
+    const logoUrl = `/uploads/${filename}`;
+    const uploadsDir = path.join(__dirname, "../../uploads");
+    fs.mkdirSync(uploadsDir, { recursive: true });
+    const previousLogoUrl = (await Settings.findById("main").select("logoUrl").lean())
+      ?.logoUrl;
+    fs.writeFileSync(path.join(uploadsDir, filename), req.file.buffer);
+    const settings = await Settings.findByIdAndUpdate(
+      "main",
+      { logoUrl },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+    if (
+      typeof previousLogoUrl === "string" &&
+      /^\/uploads\/business-logo-[a-f0-9]{32}\.(jpg|png|webp)$/.test(previousLogoUrl)
+    )
+      fs.rm(path.join(uploadsDir, path.basename(previousLogoUrl)), () => {});
+    res.json(settings);
+  }),
+);
+r.delete(
+  "/settings/logo",
+  adminOnly,
+  wrap(async (_, res) => {
+    const previousLogoUrl = (await Settings.findById("main").select("logoUrl").lean())
+      ?.logoUrl;
+    const settings = await Settings.findByIdAndUpdate(
+      "main",
+      { logoUrl: "" },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+    if (
+      typeof previousLogoUrl === "string" &&
+      /^\/uploads\/business-logo-[a-f0-9]{32}\.(jpg|png|webp)$/.test(previousLogoUrl)
+    )
+      fs.rm(
+        path.join(__dirname, "../../uploads", path.basename(previousLogoUrl)),
+        () => {},
+      );
+    res.json(settings);
+  }),
+);
 const list = z
   .array(z.string().trim().min(1).max(60))
   .max(50)
@@ -380,7 +431,7 @@ r.put(
   wrap(async (req, res) => {
     const body = z
       .object({
-        businessName: z.string().min(1),
+        businessName: z.string().trim().min(1).max(100),
         address: z.string(),
         phone: z.string(),
         whatsapp: z.string(),

@@ -6,6 +6,8 @@ import { currentUser } from "../utils";
 import PageHeading from "../components/PageHeading";
 import PageSkeleton from "../components/LoadingSkeleton";
 import LoginActivity from "../components/LoginActivity";
+import BrandLogo from "../components/BrandLogo";
+import { useBusinessSettings } from "../components/BusinessSettings";
 const LISTS = [
   ["expenseCategories", "Expense categories"],
   ["productCategories", "Product categories"],
@@ -17,7 +19,9 @@ export default function Settings() {
   const [txt, setTxt] = useState({});
   const [pw, setPw] = useState({ current: "", next: "" });
   const [users, setUsers] = useState([]);
+  const [logoSaving, setLogoSaving] = useState(false);
   const [toast, show] = useToast();
+  const { error: brandingError, updateSettings } = useBusinessSettings();
   const isAdmin = currentUser().role === "admin";
   useEffect(() => {
     api.get("/settings").then((r) => {
@@ -65,9 +69,41 @@ export default function Settings() {
         ...lists,
       });
       setS(r.data);
+      updateSettings(r.data);
       show("Settings saved");
     } catch (x) {
       show(errMsg(x), true);
+    }
+  };
+  const uploadLogo = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setLogoSaving(true);
+    const form = new FormData();
+    form.append("logo", file);
+    try {
+      const r = await api.put("/settings/logo", form);
+      setS(r.data);
+      updateSettings(r.data);
+      show("Business logo updated");
+    } catch (x) {
+      show(errMsg(x), true);
+    } finally {
+      setLogoSaving(false);
+    }
+  };
+  const removeLogo = async () => {
+    setLogoSaving(true);
+    try {
+      const r = await api.delete("/settings/logo");
+      setS(r.data);
+      updateSettings(r.data);
+      show("Default logo restored");
+    } catch (x) {
+      show(errMsg(x), true);
+    } finally {
+      setLogoSaving(false);
     }
   };
   const change = async (e) => {
@@ -88,6 +124,8 @@ export default function Settings() {
         className="input"
         type={type}
         value={s[k] ?? ""}
+        required={k === "businessName"}
+        maxLength={k === "businessName" ? 100 : undefined}
         onChange={(e) => setS({ ...s, [k]: e.target.value })}
       />
     </label>
@@ -99,7 +137,16 @@ export default function Settings() {
       {isAdmin && (
         <form onSubmit={save} className="space-y-4">
         <div className="card space-y-3">
-          <div className="font-semibold">Business (shown on invoices)</div>
+          <div className="font-semibold">Business identity</div>
+          <p className="text-xs text-slate-500">
+            The business name and logo appear throughout the system and on
+            printed invoices and reports.
+          </p>
+          {brandingError && (
+            <p className="text-sm text-red-600">
+              Could not load the current business branding: {brandingError}
+            </p>
+          )}
           <div className="grid sm:grid-cols-2 gap-3">
             {F("businessName", "Business name")}
             {F("phone", "Phone")}
@@ -107,6 +154,34 @@ export default function Settings() {
             {F("lowStockDefault", "Default low-stock level", "number")}
           </div>
           {F("address", "Address")}
+          <div className="flex flex-wrap items-center gap-4 border-t pt-3">
+            <BrandLogo className="h-16 w-40 rounded border bg-white p-2" />
+            <div className="space-y-2">
+              <label className="btn-ghost inline-flex cursor-pointer">
+                {logoSaving ? "Updating logo…" : "Upload logo"}
+                <input
+                  type="file"
+                  className="sr-only"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={logoSaving}
+                  onChange={uploadLogo}
+                />
+              </label>
+              {s.logoUrl && (
+                <button
+                  type="button"
+                  className="btn-ghost ml-2"
+                  disabled={logoSaving}
+                  onClick={removeLogo}
+                >
+                  Restore default logo
+                </button>
+              )}
+              <p className="text-xs text-slate-500">
+                JPG, PNG or WebP, up to 2 MB.
+              </p>
+            </div>
+          </div>
           {isAdmin ? (
             <div className="grid sm:grid-cols-2 gap-3">
               {F("sessionTimeoutHours", "Session timeout (hours)", "number")}

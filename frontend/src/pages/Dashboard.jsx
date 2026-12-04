@@ -4,6 +4,7 @@ import { rs, presets } from "../utils";
 import LowStock from "../components/LowStock";
 import RecentTransactions from "../components/RecentTransactions";
 import { DashboardChartsSkeleton, DashboardSkeleton } from "../components/LoadingSkeleton";
+import { useBusinessSettings } from "../components/BusinessSettings";
 
 const Card = ({ t, v, hint, tone = "green" }) => (
   <div className={`card metric-card metric-${tone} flex flex-col justify-between`}>
@@ -16,6 +17,7 @@ const Card = ({ t, v, hint, tone = "green" }) => (
 const DashboardCharts = lazy(() => import("../components/DashboardCharts"));
 
 export default function Dashboard() {
+  const { settings } = useBusinessSettings();
   const P = useMemo(() => presets(), []);
   const [range, setRange] = useState(P["This year"]);
   const [d, setD] = useState(null);
@@ -59,7 +61,9 @@ export default function Dashboard() {
     <div className="space-y-5 dashboard-page">
       <section className="dashboard-hero">
         <div className="dashboard-heading">
-          <span className="dashboard-kicker">KA MART · BUSINESS OVERVIEW</span>
+          <span className="dashboard-kicker">
+            {settings.businessName || "KA Mart"} · BUSINESS OVERVIEW
+          </span>
           <h1 className="text-2xl font-bold text-navy">Dashboard</h1>
           <p>Sales, cash position and account activity at a glance.</p>
         </div>

@@ -6,6 +6,7 @@ import BrandLogo from "../components/BrandLogo";
 import PageHeading from "../components/PageHeading";
 import { FileBarChart } from "lucide-react";
 import { SkeletonPanel } from "../components/LoadingSkeleton";
+import { useBusinessSettings } from "../components/BusinessSettings";
 const NAMES = {
   sales: "Sales",
   purchases: "Purchases",
@@ -24,6 +25,7 @@ const NAMES = {
   monthly: "Monthly business summary",
 };
 export default function Reports({ fixed }) {
+  const { settings } = useBusinessSettings();
   const P = presets();
   const [name, setName] = useState(fixed || "sales");
   const [r, setR] = useState(P["This month"]);
@@ -96,6 +98,9 @@ export default function Reports({ fixed }) {
       </div>
       <div className="hidden print:flex print:items-center print:gap-4">
         <BrandLogo className="w-40 h-auto" />
+        {(settings.logoUrl || settings.businessName !== "KA Mart") && (
+          <span className="font-bold">{settings.businessName}</span>
+        )}
         <span className="font-bold">
           {NAMES[name]} ({r[0]} to {r[1]})
         </span>

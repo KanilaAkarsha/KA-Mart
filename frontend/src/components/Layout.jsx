@@ -26,6 +26,7 @@ import { currentUser, tokenPayload } from "../utils";
 import api from "../api";
 import BrandLogo from "./BrandLogo";
 import PageSkeleton from "./LoadingSkeleton";
+import { useBusinessSettings } from "./BusinessSettings";
 const nav = [
   ["/", "Dashboard", LayoutDashboard],
   ["/products", "Products", Package],
@@ -59,6 +60,7 @@ const clock = (ms) => {
 };
 export default function Layout() {
   const [open, setOpen] = useState(false);
+  const { settings } = useBusinessSettings();
   const user = currentUser();
   const payload = tokenPayload();
   const session = {
@@ -120,7 +122,7 @@ export default function Layout() {
               <span className="block text-xs text-slate-400">
                 {session.loginAt
                   ? `Logged in ${clock(session.loginAt)}`
-                  : "KA Mart"}
+                  : settings.businessName || "KA Mart"}
               </span>
               {session.endsAt && (
                 <span className="block text-xs text-slate-400">
@@ -164,7 +166,9 @@ export default function Layout() {
           </button>
           <div className="header-brand">
             <span className="header-business-label">BUSINESS</span>
-            <span className="header-title">Management</span>
+            <span className="header-title">
+              {settings.businessName || "Management"}
+            </span>
           </div>
           <span className="header-status">
             <span className="status-dot" />

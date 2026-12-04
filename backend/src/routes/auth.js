@@ -7,6 +7,18 @@ const LoginSession = require("../models/LoginSession");
 const { Settings } = require("../models/Trade");
 const { auth } = require("../middleware/auth");
 const wrap = (f) => (q, s, n) => f(q, s, n).catch(n);
+r.get(
+  "/branding",
+  wrap(async (_, res) => {
+    const settings = await Settings.findById("main")
+      .select("businessName logoUrl")
+      .lean();
+    res.json({
+      businessName: settings?.businessName || "KA Mart",
+      logoUrl: settings?.logoUrl || "",
+    });
+  }),
+);
 r.post(
   "/login",
   wrap(async (req, res) => {

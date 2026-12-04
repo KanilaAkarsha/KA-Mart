@@ -3,7 +3,9 @@ import { useNavigate } from "react-router-dom";
 import api, { errMsg } from "../api";
 import { notifyAuthChange } from "../utils";
 import BrandLogo from "../components/BrandLogo";
+import { useBusinessSettings } from "../components/BusinessSettings";
 export default function Login() {
+  const { settings } = useBusinessSettings();
   const [f, set] = useState({ email: "", password: "" });
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
@@ -30,6 +32,9 @@ export default function Login() {
       <form onSubmit={submit} className="login-card card w-full max-w-sm space-y-3">
         <div className="text-center">
           <BrandLogo className="mx-auto w-full max-w-[280px] h-auto" />
+          {(settings.logoUrl || settings.businessName !== "KA Mart") && (
+            <p className="font-semibold">{settings.businessName}</p>
+          )}
           <p className="login-caption">Retail management workspace</p>
         </div>
         {err && <div className="text-sm text-red-600">{err}</div>}

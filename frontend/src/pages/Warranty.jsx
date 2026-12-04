@@ -4,6 +4,7 @@ import api from "../api";
 import { rs, ymd } from "../utils";
 import BrandLogo from "../components/BrandLogo";
 import { SkeletonPanel } from "../components/LoadingSkeleton";
+import { useBusinessSettings } from "../components/BusinessSettings";
 
 const expiry = (date, months) => {
   const d = new Date(date);
@@ -13,12 +14,11 @@ const expiry = (date, months) => {
 
 export default function Warranty() {
   const { id } = useParams();
+  const { settings } = useBusinessSettings();
   const [sale, setSale] = useState(null);
-  const [business, setBusiness] = useState({});
 
   useEffect(() => {
     api.get(`/sales/${id}`).then((r) => setSale(r.data));
-    api.get("/settings").then((r) => setBusiness(r.data));
   }, [id]);
 
   const items = useMemo(
@@ -46,13 +46,16 @@ export default function Warranty() {
       <div className="flex justify-between gap-4">
         <div>
           <BrandLogo className="w-56 h-auto" />
-          {business.businessName && business.businessName !== "KA Mart" && (
-            <div className="text-sm font-semibold text-navy">{business.businessName}</div>
-          )}
+          {(settings.logoUrl || settings.businessName !== "KA Mart") &&
+            settings.businessName && (
+              <div className="text-sm font-semibold text-navy">
+                {settings.businessName}
+              </div>
+            )}
           <div className="text-sm">
-            {business.address}
+            {settings.address}
             <br />
-            {business.phone}
+            {settings.phone}
           </div>
         </div>
         <div className="text-right">

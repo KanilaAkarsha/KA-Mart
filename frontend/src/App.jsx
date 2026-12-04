@@ -10,6 +10,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
 import DataPage from "./components/DataPage";
 import PageSkeleton from "./components/LoadingSkeleton";
+import { BusinessSettingsProvider } from "./components/BusinessSettings";
 const Login = lazy(() => import("./pages/Login"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const TradePage = lazy(() => import("./pages/TradePage"));
@@ -89,11 +90,13 @@ export default function App() {
     };
   }, []);
   const user = currentUser();
+  const token = localStorage.getItem("kam_token");
   const staff = user.role === "staff";
   const cashierAllowed = !staff || user.cashierAccess !== false;
   return (
-    <Suspense fallback={<PageSkeleton />}>
-      <Routes>
+    <BusinessSettingsProvider token={token}>
+      <Suspense fallback={<PageSkeleton />}>
+        <Routes>
         <Route path="/login" element={<Login />} />
         <Route
           path="/invoice/:id"
@@ -368,7 +371,8 @@ export default function App() {
           {!staff && <Route path="closing" element={<Closing />} />}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
-      </Routes>
-    </Suspense>
+        </Routes>
+      </Suspense>
+    </BusinessSettingsProvider>
   );
 }

@@ -1,8 +1,12 @@
+import { useBusinessSettings } from "./BusinessSettings";
+import { imgUrl } from "../utils";
+
 export default function BrandLogo({ className = "" }) {
+  const { settings } = useBusinessSettings();
   return (
     <img
-      src="/ka-mart-logo.jpg"
-      alt="KA Mart - Your One Stop Shopping Store"
+      src={settings.logoUrl ? imgUrl(settings.logoUrl) : "/ka-mart-logo.jpg"}
+      alt={`${settings.businessName || "KA Mart"} logo`}
       className={`object-contain ${className}`}
     />
   );
