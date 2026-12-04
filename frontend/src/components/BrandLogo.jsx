@@ -1,20 +1,27 @@
 import { useBusinessSettings } from "./BusinessSettings";
 import { imgUrl } from "../utils";
 
-export default function BrandLogo({ className = "" }) {
+export default function BrandLogo({
+  className = "",
+  fallbackTitle,
+}) {
   const { settings } = useBusinessSettings();
-  if (!settings.logoUrl)
+  if (!settings.logoUrl) {
+    const title = fallbackTitle || settings.businessName || "Business";
     return (
-      <div className={`brand-wordmark ${className}`} aria-label="Business Management">
+      <div className={`brand-wordmark ${className}`} aria-label={title}>
         <span className="brand-wordmark-mark" aria-hidden="true">
-          {(settings.businessName || "B").trim().slice(0, 1).toUpperCase()}
+          {fallbackTitle
+            ? "BM"
+            : (settings.businessName || "B").trim().slice(0, 1).toUpperCase()}
         </span>
         <span className="brand-wordmark-copy">
-          <strong>{settings.businessName || "Business"}</strong>
-          <span>Business Management</span>
+          <strong>{title}</strong>
+          {!fallbackTitle && <span>Business Management</span>}
         </span>
       </div>
     );
+  }
   return (
     <img
       src={imgUrl(settings.logoUrl)}

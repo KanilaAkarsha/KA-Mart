@@ -1580,6 +1580,27 @@
   }
 
   @media (max-width: 767px) {
+    html,
+    body,
+    #root {
+      width: 100%;
+      min-width: 320px;
+      min-height: 100%;
+    }
+
+    body {
+      overflow-x: clip;
+    }
+
+    .app-shell,
+    .app-content,
+    .app-main,
+    .app-main > * {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+    }
+
     .app-sidebar {
       position: fixed;
       inset: 0 auto 0 0;
@@ -1594,11 +1615,24 @@
 
     .app-header {
       min-height: 64px;
-      padding: 10px 16px;
+      gap: 9px;
+      padding: 10px 14px;
+    }
+
+    .header-brand {
+      flex: 1;
+      overflow: hidden;
     }
 
     .header-title {
+      overflow: hidden;
       font-size: 16px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .header-status {
+      flex: none;
     }
 
     .header-logo {
@@ -1606,9 +1640,30 @@
       height: 48px;
     }
 
-    .header-logo {
-      width: 94px;
-      height: 42px;
+    .page-heading {
+      gap: 11px;
+      padding: 11px 12px;
+    }
+
+    .page-heading-copy {
+      overflow-wrap: anywhere;
+    }
+
+    .page-heading-eyebrow {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .page-heading h1 {
+      font-size: 18px;
+    }
+
+    .page-heading p {
+      max-width: 100%;
+      font-size: 11px;
+      line-height: 1.4;
     }
 
     .dashboard-hero {
@@ -1737,7 +1792,77 @@
     }
 
     .app-main {
-      padding: 18px 14px;
+      padding: 16px 12px;
+    }
+
+    .app-main .card {
+      padding: 14px;
+      border-radius: 14px;
+    }
+
+    .app-main .card.overflow-x-auto {
+      padding: 0;
+    }
+
+    .app-main .overflow-x-auto {
+      max-width: 100%;
+      overscroll-behavior-x: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .app-main .overflow-x-auto > table {
+      width: max-content;
+      min-width: 100%;
+    }
+
+    .app-main table thead th {
+      padding: 10px 11px;
+      font-size: 9px;
+    }
+
+    .app-main .td {
+      padding: 10px 11px;
+      font-size: 12px;
+    }
+
+    .app-main td .btn,
+    .app-main td .btn-ghost {
+      min-height: 36px;
+      padding: 6px 9px;
+    }
+
+    .app-main .flex.flex-wrap > .btn,
+    .app-main .flex.flex-wrap > .btn-ghost {
+      min-height: 40px;
+    }
+
+    .app-main input,
+    .app-main select,
+    .app-main textarea {
+      min-height: 42px;
+      font-size: 16px;
+    }
+
+    .app-main input[type="checkbox"],
+    .app-main input[type="radio"] {
+      min-height: 20px;
+      min-width: 20px;
+    }
+
+    .app-main [class~="bg-black/40"] {
+      align-items: flex-start;
+      overflow-y: auto;
+      padding: max(8px, env(safe-area-inset-top)) 8px
+        max(8px, env(safe-area-inset-bottom));
+    }
+
+    .app-main [class~="bg-black/40"] > .card {
+      width: 100%;
+      max-width: 42rem;
+      max-height: calc(100dvh - 16px);
+      margin-block: auto;
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
 
     .data-toolbar {
@@ -1750,6 +1875,7 @@
 
     .data-toolbar > div {
       width: 100%;
+      min-width: 0;
     }
 
     .data-search {
@@ -1762,12 +1888,80 @@
     }
 
     .document-card {
-      margin: 12px;
-      padding: 20px;
+      max-width: calc(100% - 16px);
+      margin: 8px;
+      padding: 16px;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .document-card table {
+      min-width: 480px;
+    }
+
+    .document-card > .flex.justify-between {
+      gap: 12px;
+    }
+
+    .document-card > .flex.justify-between > :first-child {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .document-card > .flex.justify-between > :last-child {
+      flex: none;
     }
 
     .login-card {
       padding: 24px;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .app-header {
+      padding-inline: 10px;
+    }
+
+    .header-business-label {
+      display: none;
+    }
+
+    .header-status {
+      gap: 6px;
+      padding: 6px 8px;
+      font-size: 10px;
+    }
+
+    .app-main {
+      padding-inline: 9px;
+    }
+
+    .app-main .card {
+      padding: 12px;
+    }
+
+    .app-main .card.overflow-x-auto {
+      padding: 0;
+    }
+
+    .dashboard-hero {
+      padding: 15px;
+    }
+
+    .metric-card {
+      min-height: 100px;
+      padding: 13px;
+    }
+
+    .document-card {
+      max-width: calc(100% - 12px);
+      margin: 6px;
+      padding: 12px;
+    }
+
+    .login-card {
+      padding: 20px;
     }
   }
 

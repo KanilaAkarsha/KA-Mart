@@ -3,9 +3,7 @@ import { useNavigate } from "react-router-dom";
 import api, { errMsg } from "../api";
 import { notifyAuthChange } from "../utils";
 import BrandLogo from "../components/BrandLogo";
-import { useBusinessSettings } from "../components/BusinessSettings";
 export default function Login() {
-  const { settings } = useBusinessSettings();
   const [f, set] = useState({ email: "", password: "" });
   const [businessName, setBusinessName] = useState("");
   const [err, setErr] = useState("");
@@ -75,7 +73,10 @@ export default function Login() {
         size: "large",
         text: "continue_with",
         shape: "rectangular",
-        width: 360,
+        width: Math.min(
+          360,
+          googleButton.current.parentElement?.clientWidth || 320,
+        ),
       });
     };
     let script = document.querySelector("script[data-google-identity]");
@@ -129,11 +130,14 @@ export default function Login() {
       >
         <div className="space-y-4 text-center">
           <div className="mx-auto flex w-full items-center justify-center rounded-2xl border border-slate-100 bg-white px-4 py-2 shadow-sm">
-            <BrandLogo className="login-brandmark" />
+            <BrandLogo
+              className="login-brandmark"
+              fallbackTitle="Business Management"
+            />
           </div>
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">
-              {settings.businessName || "KA Mart"}
+              BUSINESS WORKSPACE
             </p>
             <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
               {step === "business" ? "Create your workspace" : "Welcome back"}
@@ -242,34 +246,11 @@ export default function Login() {
                   </span>
                   <span className="h-px flex-1 bg-slate-200" />
                 </div>
-                <div className="flex min-h-12 justify-center" ref={googleButton} />
+                <div className="flex min-h-12 w-full justify-center" ref={googleButton} />
               </>
             ) : (
               <p className="text-center text-xs text-slate-500">
                 Google sign-in is not configured.
-              </p>
-            )}
-          </div>
-        )}
-        {step === "login" && (
-          <div className="border-t border-slate-100 pt-5 text-center">
-            <p className="text-sm text-slate-600">New to the system?</p>
-            <button
-              type="button"
-              className="mt-1 text-sm font-semibold text-emerald-700 transition hover:text-emerald-800"
-              disabled={!googleClientId}
-              onClick={() => {
-                setErr("");
-                setNotice("");
-                setF({ email: "", password: "" });
-                window.google?.accounts?.id.prompt();
-              }}
-            >
-              Create a business with Google
-            </button>
-            {!googleClientId && (
-              <p className="mt-1 text-xs text-slate-400">
-                Google sign-in must be enabled to create a business.
               </p>
             )}
           </div>
