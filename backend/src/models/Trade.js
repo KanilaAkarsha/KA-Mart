@@ -229,6 +229,7 @@ exports.Settings = model(
     _id: { type: String, default: "main" },
     businessName: { type: String, default: "KA Mart" },
     logoUrl: { type: String, default: "" },
+    faviconUrl: { type: String, default: "" },
     address: String,
     phone: String,
     whatsapp: String,

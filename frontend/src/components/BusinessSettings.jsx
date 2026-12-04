@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import api, { errMsg } from "../api";
 import { imgUrl } from "../utils";
 
-const DEFAULT_SETTINGS = { businessName: "KA Mart", logoUrl: "" };
+const DEFAULT_SETTINGS = { businessName: "KA Mart", logoUrl: "", faviconUrl: "" };
 const BusinessSettingsContext = createContext({
   settings: DEFAULT_SETTINGS,
   error: "",
@@ -33,8 +33,8 @@ export function BusinessSettingsProvider({ token, children }) {
     document.title = settings.businessName || DEFAULT_SETTINGS.businessName;
     const icon = document.querySelector('link[rel="icon"]');
     if (icon)
-      icon.href = settings.logoUrl
-        ? imgUrl(settings.logoUrl)
+      icon.href = settings.faviconUrl
+        ? imgUrl(settings.faviconUrl)
         : "/1F999A8F-B861-4C1C-AC87-952327E9D94D.jpg";
   }, [settings]);
 

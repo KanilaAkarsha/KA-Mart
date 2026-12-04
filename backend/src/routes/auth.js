@@ -57,11 +57,12 @@ r.get(
   "/branding",
   wrap(async (_, res) => {
     const settings = await Settings.findById("main")
-      .select("businessName logoUrl")
+      .select("businessName logoUrl faviconUrl")
       .lean();
     res.json({
       businessName: settings?.businessName || "KA Mart",
       logoUrl: settings?.logoUrl || "",
+      faviconUrl: settings?.faviconUrl || "",
     });
   }),
 );
