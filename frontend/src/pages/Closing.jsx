@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { ClipboardCheck } from "lucide-react";
 import api, { errMsg } from "../api";
 import { rs, toMinor, ymd } from "../utils";
+import PageHeading from "../components/PageHeading";
 import { useToast } from "../components/DataPage";
 const L = [
   ["opening", "Opening cash balance", 1],
@@ -48,7 +50,7 @@ export default function Closing() {
     <div className="max-w-xl space-y-4">
       {toast}
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-navy">Daily Closing</h1>
+        <PageHeading title="Daily Closing" subtitle="Compare counted cash with expected account balances." icon={ClipboardCheck} />
         <input
           type="date"
           className="input w-auto"

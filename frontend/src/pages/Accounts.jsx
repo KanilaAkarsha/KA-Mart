@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, Landmark } from "lucide-react";
 import api, { errMsg } from "../api";
 import { toMinor, rs } from "../utils";
 import DataPage from "../components/DataPage";
 import { AccountDelete } from "../components/Extras";
+import PageHeading from "../components/PageHeading";
 
 export default function Accounts() {
   const [accounts, setAccounts] = useState([]);
@@ -48,7 +49,7 @@ export default function Accounts() {
   };
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-navy">Accounts</h1>
+      <PageHeading title="Accounts" subtitle="Track balances and move money between accounts." icon={Landmark} />
       {message && (
         <div
           className={bad ? "text-sm text-red-600" : "text-sm text-green-700"}

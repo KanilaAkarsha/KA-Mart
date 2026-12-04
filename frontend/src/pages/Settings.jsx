@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { Settings as SettingsIcon } from "lucide-react";
 import api, { errMsg } from "../api";
 import { useToast } from "../components/DataPage";
 import { currentUser } from "../utils";
+import PageHeading from "../components/PageHeading";
 const LISTS = [
   ["expenseCategories", "Expense categories"],
   ["productCategories", "Product categories"],
@@ -91,7 +93,7 @@ export default function Settings() {
   return (
     <div className="max-w-3xl space-y-4">
       {toast}
-      <h1 className="text-2xl font-bold text-navy">Settings</h1>
+      <PageHeading title="Settings" subtitle="Configure your store, preferences and team access." icon={SettingsIcon} />
       {isAdmin && (
         <form onSubmit={save} className="space-y-4">
         <div className="card space-y-3">

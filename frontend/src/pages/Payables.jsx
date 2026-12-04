@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { Scale } from "lucide-react";
 import api from "../api";
 import { rs, ymd } from "../utils";
+import PageHeading from "../components/PageHeading";
 export default function Payables() {
   const [tab, setTab] = useState("payables");
   const [rows, setRows] = useState([]);
@@ -14,9 +16,7 @@ export default function Payables() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-bold text-navy mr-auto">
-          Payables & Receivables
-        </h1>
+        <PageHeading title="Payables & Receivables" subtitle="See supplier bills due and customer balances outstanding." icon={Scale} className="mr-auto" />
         <button
           className={pay ? "btn" : "btn-ghost"}
           onClick={() => setTab("payables")}

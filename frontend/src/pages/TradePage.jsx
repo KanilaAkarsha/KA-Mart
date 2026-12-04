@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Plus,
+  ShoppingCart,
   Trash2,
   Printer,
   ShieldCheck,
@@ -11,6 +12,7 @@ import {
 import api, { errMsg } from "../api";
 import { rs, toMinor, ymd, shrinkImage } from "../utils";
 import { useToast } from "../components/DataPage";
+import PageHeading from "../components/PageHeading";
 const Lbl = ({ t, children, cls = "" }) => (
   <label className={`block ${cls}`}>
     <span className="lbl">{t}</span>
@@ -270,9 +272,18 @@ export default function TradePage({ kind, staff = false, cashier = false }) {
     <div>
       {toast}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <h1 className="text-2xl font-bold text-navy">
-          {cashier ? "Cashier" : sale ? "Sales" : "Purchases"}
-        </h1>
+        <PageHeading
+          title={cashier ? "Cashier" : sale ? "Sales" : "Purchases"}
+          subtitle={
+            cashier
+              ? "Create a sale and record customer payments."
+              : sale
+                ? "Review sales, payments and customer balances."
+                : "Manage supplier purchases and stock intake."
+          }
+          icon={ShoppingCart}
+          className="mr-auto"
+        />
         <div className="flex items-center gap-3">
           {!sale && (
             <label className="text-sm flex items-center gap-1 text-slate-600">

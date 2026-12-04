@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import api, { errMsg } from "../api";
+import { Users } from "lucide-react";
+import PageHeading from "../components/PageHeading";
 
 const blank = { name: "", email: "", password: "", role: "staff" };
 
@@ -56,7 +58,7 @@ export default function Cashier() {
 
   return (
     <div className="max-w-3xl space-y-4">
-      <h1 className="text-2xl font-bold text-navy">Users</h1>
+      <PageHeading title="Users" subtitle="Manage staff access and cashier permissions." icon={Users} />
       {error && <div className="text-sm text-red-600">{error}</div>}
       {message && <div className="text-sm text-green-700">{message}</div>}
       <form className="card space-y-3" onSubmit={create}>

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Search, Pencil } from "lucide-react";
 import api, { errMsg } from "../api";
 import { toMinor, isNum, ymd, rs } from "../utils";
+import PageHeading from "./PageHeading";
+import { Database } from "lucide-react";
 export function useToast() {
   const [t, set] = useState(null);
   const show = (m, bad) => {
@@ -177,7 +179,22 @@ export default function DataPage({
     <div className="data-page">
       {toast}
       <div className="data-toolbar flex flex-wrap items-center justify-between gap-3 mb-4">
-        {showTitle && <h1 className="text-2xl font-bold text-navy">{title}</h1>}
+        {showTitle && (
+          <PageHeading
+            title={title}
+            icon={Database}
+            className="mr-auto"
+            subtitle={
+              {
+                Products: "Keep your product catalog and pricing organized.",
+                Inventory: "Monitor stock levels and recorded inventory value.",
+                Customers: "Manage customer details and purchase history.",
+                Suppliers: "Keep supplier records and contact details up to date.",
+                Expenses: "Track operating costs and account payments.",
+              }[title] || "Manage your business records in one place."
+            }
+          />
+        )}
         <div className="flex flex-wrap items-center gap-2">
           {search && (
             <div className="data-search relative">

@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { LayoutDashboard } from "lucide-react";
 import api, { errMsg } from "../api";
 import { rs } from "../utils";
 import LowStock from "../components/LowStock";
 import RecentTransactions from "../components/RecentTransactions";
+import PageHeading from "../components/PageHeading";
 
 export default function StaffDashboard() {
   const [data, setData] = useState(null);
@@ -17,7 +19,7 @@ export default function StaffDashboard() {
   if (!data) return <div>Loading…</div>;
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-navy">Sales Dashboard</h1>
+      <PageHeading title="Sales Dashboard" subtitle="Sales activity and stock alerts for your store." icon={LayoutDashboard} />
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
         <div className="card">
           <div className="text-xs text-slate-500">Sales today</div>

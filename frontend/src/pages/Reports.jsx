@@ -3,6 +3,8 @@ import { Download, Printer } from "lucide-react";
 import api, { errMsg } from "../api";
 import { rs, presets } from "../utils";
 import BrandLogo from "../components/BrandLogo";
+import PageHeading from "../components/PageHeading";
+import { FileBarChart } from "lucide-react";
 const NAMES = {
   sales: "Sales",
   purchases: "Purchases",
@@ -47,9 +49,7 @@ export default function Reports({ fixed }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 no-print">
-        <h1 className="text-2xl font-bold text-navy mr-auto">
-          {fixed ? NAMES[fixed] : "Reports"}
-        </h1>
+        <PageHeading title={fixed ? NAMES[fixed] : "Reports"} subtitle="Explore business performance and export report data." icon={FileBarChart} className="mr-auto" />
         {!fixed && (
           <select
             className="input w-auto"

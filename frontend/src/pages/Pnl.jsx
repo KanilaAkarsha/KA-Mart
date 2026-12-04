@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { TrendingUp } from "lucide-react";
 import api, { errMsg } from "../api";
 import { rs, presets } from "../utils";
+import PageHeading from "../components/PageHeading";
 export default function Pnl() {
   const P = presets();
   const [r, setR] = useState(P["This month"]);
@@ -26,7 +28,7 @@ export default function Pnl() {
   return (
     <div className="space-y-4 max-w-2xl">
       <div className="flex flex-wrap gap-2 items-center">
-        <h1 className="text-2xl font-bold text-navy mr-auto">Profit & Loss</h1>
+        <PageHeading title="Profit & Loss" subtitle="Understand sales, costs and operating profit for a period." icon={TrendingUp} className="mr-auto" />
         {Object.entries(P).map(([k, v]) => (
           <button
             key={k}

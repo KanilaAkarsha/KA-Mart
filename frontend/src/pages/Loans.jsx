@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { HandCoins } from "lucide-react";
+import PageHeading from "../components/PageHeading";
 import api, { errMsg } from "../api";
 import { rs, toMinor, ymd } from "../utils";
 
@@ -80,7 +82,7 @@ export default function Loans() {
     <div className="space-y-4">
       {error && <div className="text-sm text-red-600">{error}</div>}
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-bold text-navy mr-auto">Loans</h1>
+        <PageHeading title="Loans" subtitle="Track money borrowed and money lent." icon={HandCoins} className="mr-auto" />
         {["borrowed", "lent"].map((x) => (
           <button
             key={x}
