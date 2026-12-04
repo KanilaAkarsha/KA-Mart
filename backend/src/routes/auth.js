@@ -2,11 +2,57 @@ const r = require("express").Router();
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { z } = require("zod");
+const mongoose = require("mongoose");
+const crypto = require("node:crypto");
 const User = require("../models/User");
+const Business = require("../models/Business");
 const LoginSession = require("../models/LoginSession");
-const { Settings } = require("../models/Trade");
+const { Settings, Account } = require("../models/Trade");
 const { auth } = require("../middleware/auth");
+const { runInBusiness } = require("../middleware/businessScope");
 const wrap = (f) => (q, s, n) => f(q, s, n).catch(n);
+const createSession = async (req, res, user) => {
+  const businessId = String(user.businessId || "main");
+  return runInBusiness(businessId, async () => {
+    const settings = await Settings.findById("main")
+      .select("sessionTimeoutHours")
+      .lean();
+    const sessionTimeoutHours = settings?.sessionTimeoutHours || 2;
+    const now = new Date();
+    const session = await LoginSession.create({
+      user: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      loginAt: now,
+      lastSeenAt: now,
+      expiresAt: new Date(now.getTime() + sessionTimeoutHours * 3600 * 1000),
+      ip: req.ip,
+      userAgent: String(req.headers["user-agent"] || "").slice(0, 200),
+    });
+    res.json({
+      token: jwt.sign(
+        {
+          id: user._id,
+          role: user.role,
+          sid: session._id,
+          businessId,
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: `${sessionTimeoutHours}h` },
+      ),
+      user: {
+        name: user.name,
+        role: user.role,
+        cashierAccess: user.cashierAccess !== false,
+      },
+    });
+  });
+};
+r.get(
+  "/config",
+  (_, res) => res.json({ googleClientId: process.env.GOOGLE_CLIENT_ID || "" }),
+);
 r.get(
   "/branding",
   wrap(async (_, res) => {
@@ -25,33 +71,91 @@ r.post(
     const { email, password } = z
       .object({ email: z.string().email(), password: z.string().min(1) })
       .parse(req.body);
-    const [u, settings] = await Promise.all([
-      User.findOne({ email }).select("name email role cashierAccess passwordHash"),
-      Settings.findById("main").select("sessionTimeoutHours").lean(),
-    ]);
-    if (!u || !(await bcrypt.compare(password, u.passwordHash)))
+    const u = await User.findOne({ email: email.toLowerCase() });
+    if (!u?.passwordHash || !(await bcrypt.compare(password, u.passwordHash)))
       return res.status(401).json({ error: "Invalid credentials" });
-    const sessionTimeoutHours = settings?.sessionTimeoutHours || 2;
-    const now = new Date();
-    const session = await LoginSession.create({
-      user: u._id,
-      name: u.name,
-      email: u.email,
-      role: u.role,
-      loginAt: now,
-      lastSeenAt: now,
-      expiresAt: new Date(now.getTime() + sessionTimeoutHours * 3600 * 1000),
-      ip: req.ip,
-      userAgent: String(req.headers["user-agent"] || "").slice(0, 200),
-    });
-    res.json({
-      token: jwt.sign(
-        { id: u._id, role: u.role, sid: session._id },
-        process.env.JWT_SECRET,
-        { expiresIn: `${sessionTimeoutHours}h` },
-      ),
-      user: { name: u.name, role: u.role, cashierAccess: u.cashierAccess !== false },
-    });
+    return createSession(req, res, u);
+  }),
+);
+r.post(
+  "/google",
+  wrap(async (req, res) => {
+    const body = z
+      .object({
+        idToken: z.string().min(1).max(8192),
+        businessName: z.string().trim().min(1).max(100).optional(),
+      })
+      .parse(req.body);
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    if (!clientId)
+      return res.status(503).json({ error: "Google sign-in is not configured" });
+    const verify = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(body.idToken)}`,
+      { signal: AbortSignal.timeout(8000) },
+    );
+    if (!verify.ok)
+      return res.status(401).json({ error: "Google sign-in could not be verified" });
+    const identity = await verify.json();
+    if (
+      identity.aud !== clientId ||
+      identity.email_verified !== "true" ||
+      !identity.sub ||
+      !identity.email
+    )
+      return res
+        .status(401)
+        .json({ error: "Google account could not be verified" });
+
+    let user = await User.findOne({ email: identity.email.toLowerCase() });
+    if (user) {
+      if (body.businessName)
+        return res.status(409).json({
+          error: "This Google account already has access to a business. Sign in instead.",
+        });
+      if (user.googleId && user.googleId !== identity.sub)
+        return res.status(409).json({ error: "This email is linked to another Google account" });
+      user.googleId = identity.sub;
+      await user.save();
+      return createSession(req, res, user);
+    }
+
+    if (!body.businessName)
+      return res.status(400).json({ error: "Enter a business name to create your business" });
+    const businessId = new mongoose.Types.ObjectId().toString();
+    await Business.create({ _id: businessId, name: body.businessName });
+    try {
+      user = await runInBusiness(businessId, async () =>
+        User.create({
+          name: identity.name || body.businessName,
+          email: identity.email.toLowerCase(),
+          googleId: identity.sub,
+          passwordHash: await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 12),
+          role: "admin",
+        }),
+      );
+      await runInBusiness(businessId, () =>
+        Settings.create({
+          _id: businessId,
+          businessName: body.businessName,
+        }),
+      );
+      await runInBusiness(businessId, () =>
+        Account.create({ name: "Cash", type: "cash", opening: 0 }),
+      );
+      await Business.updateOne(
+        { _id: businessId },
+        { $set: { owner: user._id } },
+      );
+    } catch (error) {
+      await Promise.all(
+        Object.values(mongoose.models)
+          .filter((model) => model.modelName !== "Business")
+          .map((model) => model.collection.deleteMany({ businessId })),
+      );
+      await Business.deleteOne({ _id: businessId });
+      throw error;
+    }
+    return createSession(req, res, user);
   }),
 );
 r.post(

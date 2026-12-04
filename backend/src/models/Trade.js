@@ -1,3 +1,4 @@
+require("../middleware/businessScope");
 const { Schema, model } = require("mongoose");
 const ref = (r) => ({ type: Schema.Types.ObjectId, ref: r });
 // Attach secondary indexes for the date-range / lookup queries used by reports.

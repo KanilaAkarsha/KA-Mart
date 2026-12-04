@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const LoginSession = require("../models/LoginSession");
+const { runInBusiness } = require("./businessScope");
 // "Last active" is written at most once a minute per session, off the request path.
 const seen = new Map();
 const touch = (sid) => {
@@ -19,8 +20,11 @@ exports.auth = (req, res, next) => {
   } catch {
     return res.status(401).json({ error: "Unauthorized" });
   }
-  if (req.user.sid) touch(String(req.user.sid));
-  next();
+  req.user.businessId = String(req.user.businessId || "main");
+  return runInBusiness(req.user.businessId, () => {
+    if (req.user.sid) touch(String(req.user.sid));
+    next();
+  });
 };
 exports.adminOnly = (req, res, next) =>
   req.user.role === "admin"

@@ -1,3 +1,4 @@
+require("../middleware/businessScope");
 const { Schema, model } = require("mongoose");
 const P = new Schema(
   {

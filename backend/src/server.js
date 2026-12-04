@@ -1,6 +1,7 @@
 require("dotenv").config();
 const mongoose = require("mongoose");
 const app = require("./app"); // loads every model
+const migrateBusinesses = require("./scripts/migrateBusinesses");
 if (!process.env.JWT_SECRET || !process.env.MONGODB_URI)
   throw new Error("Set MONGODB_URI and JWT_SECRET in .env");
 if (
@@ -39,6 +40,7 @@ mongoose
     serverSelectionTimeoutMS: 10000,
     socketTimeoutMS: 45000,
   })
+  .then(migrateBusinesses)
   .then(() => Promise.all(Object.values(mongoose.models).map((m) => m.init()))) // unique indexes must exist before serving traffic
   .then(() => {
     server = app.listen(process.env.PORT || 5000, () =>

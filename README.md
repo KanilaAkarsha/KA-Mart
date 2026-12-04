@@ -5,10 +5,12 @@ Backend (Express + MongoDB) in `backend/`. Money is integer minor units (Rs. 1 =
 ## Setup
 
 1. MongoDB must run as a replica set (transactions): Atlas, or `mongod --replSet rs0` then `rs.initiate()`.
-2. `cd backend && cp .env.example .env` and set `JWT_SECRET` (long random) and `MONGODB_URI`.
+2. `cd backend && cp .env.example .env` and set `JWT_SECRET` (long random), `MONGODB_URI`, and `GOOGLE_CLIENT_ID` from a Google OAuth web client. Add the frontend origin to its authorized JavaScript origins.
 3. `npm install`
 4. Create admin: `ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='long-password' npm run create-admin`
 5. Optional dev demo data: `npm run seed:dev` (refuses in production / non-empty DB)
+
+The first backend startup assigns existing records to the original KA Mart business. New Google sign-ups can create independent businesses; all business records, users, settings and reports are scoped to the signed-in business.
 
 ## Commands
 
@@ -36,7 +38,7 @@ With the API running on a **fresh, empty database** and an admin `admin@kamart.l
 
 ## Connecting frontend and backend (two separate .env files)
 
-- `backend/.env`: `MONGODB_URI`, `JWT_SECRET`, `PORT`, and `CLIENT_ORIGIN` (the frontend's URL, e.g. `http://localhost:5173`).
+- `backend/.env`: `MONGODB_URI`, `JWT_SECRET`, `GOOGLE_CLIENT_ID`, `PORT`, and `CLIENT_ORIGIN` (the frontend's URL, e.g. `http://localhost:5173`).
 - `frontend/.env`: `VITE_API_URL` (the backend's URL ending in `/api`, e.g. `http://localhost:5000/api`).
 - In production set `CLIENT_ORIGIN` to your real site address and `VITE_API_URL` to your real API address, then rebuild the frontend (`npm run build`), because Vite reads it at build time.
 - Restart each server after changing its `.env`.

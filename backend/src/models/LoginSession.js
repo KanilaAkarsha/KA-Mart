@@ -1,3 +1,4 @@
+require("../middleware/businessScope");
 const { Schema, model } = require("mongoose");
 // One record per login. logoutAt is set on "Log out"; a session that was
 // never logged out ends when it expires (shown as "Session expired").
