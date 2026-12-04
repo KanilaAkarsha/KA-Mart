@@ -371,65 +371,6 @@ r.get(
     ),
   ),
 );
-r.put(
-  "/settings/favicon",
-  adminOnly,
-  upload(1).single("favicon"),
-  wrap(async (req, res) => {
-    if (!req.file)
-      return res.status(400).json({ error: "Browser icon file required" });
-    const ext = sniff(req.file.buffer);
-    if (!["jpg", "png", "webp"].includes(ext))
-      return res
-        .status(400)
-        .json({ error: "Browser icon must be JPG, PNG or WebP" });
-    const filename = `business-icon-${crypto.randomBytes(16).toString("hex")}.${ext}`;
-    const faviconUrl = `/uploads/${filename}`;
-    const uploadsDir = path.join(__dirname, "../../uploads");
-    fs.mkdirSync(uploadsDir, { recursive: true });
-    const previousUrl = (
-      await Settings.findById("main").select("faviconUrl").lean()
-    )?.faviconUrl;
-    fs.writeFileSync(path.join(uploadsDir, filename), req.file.buffer);
-    const settings = await Settings.findByIdAndUpdate(
-      "main",
-      { faviconUrl },
-      { upsert: true, new: true, setDefaultsOnInsert: true },
-    );
-    if (
-      typeof previousUrl === "string" &&
-      /^\/uploads\/business-icon-[a-f0-9]{32}\.(jpg|png|webp)$/.test(previousUrl)
-    )
-      fs.rm(
-        path.join(uploadsDir, path.basename(previousUrl)),
-        () => {},
-      );
-    res.json(settings);
-  }),
-);
-r.delete(
-  "/settings/favicon",
-  adminOnly,
-  wrap(async (_, res) => {
-    const previousUrl = (
-      await Settings.findById("main").select("faviconUrl").lean()
-    )?.faviconUrl;
-    const settings = await Settings.findByIdAndUpdate(
-      "main",
-      { faviconUrl: "" },
-      { upsert: true, new: true, setDefaultsOnInsert: true },
-    );
-    if (
-      typeof previousUrl === "string" &&
-      /^\/uploads\/business-icon-[a-f0-9]{32}\.(jpg|png|webp)$/.test(previousUrl)
-    )
-      fs.rm(
-        path.join(__dirname, "../../uploads", path.basename(previousUrl)),
-        () => {},
-      );
-    res.json(settings);
-  }),
-);
 const list = z
   .array(z.string().trim().min(1).max(60))
   .max(50)

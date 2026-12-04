@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Settings as SettingsIcon } from "lucide-react";
 import api, { errMsg } from "../api";
 import { useToast } from "../components/DataPage";
-import { currentUser, imgUrl } from "../utils";
+import { currentUser } from "../utils";
 import PageHeading from "../components/PageHeading";
 import PageSkeleton from "../components/LoadingSkeleton";
 import LoginActivity from "../components/LoginActivity";
@@ -18,7 +18,6 @@ export default function Settings() {
   const [txt, setTxt] = useState({});
   const [pw, setPw] = useState({ current: "", next: "" });
   const [users, setUsers] = useState([]);
-  const [faviconSaving, setFaviconSaving] = useState(false);
   const [toast, show] = useToast();
   const { error: brandingError, updateSettings } = useBusinessSettings();
   const isAdmin = currentUser().role === "admin";
@@ -74,37 +73,6 @@ export default function Settings() {
       show(errMsg(x), true);
     }
   };
-  const uploadFavicon = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    setFaviconSaving(true);
-    const form = new FormData();
-    form.append("favicon", file);
-    try {
-      const r = await api.put("/settings/favicon", form);
-      setS(r.data);
-      updateSettings(r.data);
-      show("Browser tab icon updated");
-    } catch (x) {
-      show(errMsg(x), true);
-    } finally {
-      setFaviconSaving(false);
-    }
-  };
-  const removeFavicon = async () => {
-    setFaviconSaving(true);
-    try {
-      const r = await api.delete("/settings/favicon");
-      setS(r.data);
-      updateSettings(r.data);
-      show("Default browser icon restored");
-    } catch (x) {
-      show(errMsg(x), true);
-    } finally {
-      setFaviconSaving(false);
-    }
-  };
   const change = async (e) => {
     e.preventDefault();
     try {
@@ -153,54 +121,6 @@ export default function Settings() {
             {F("lowStockDefault", "Default low-stock level", "number")}
           </div>
           {F("address", "Address")}
-          <div className="flex flex-wrap items-center gap-4 border-t pt-3">
-            <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
-              {s.faviconUrl ? (
-                <img
-                  src={imgUrl(s.faviconUrl)}
-                  alt="Current browser tab icon"
-                  className="h-full w-full object-contain"
-                />
-              ) : (
-                <span className="text-xs font-semibold text-slate-400">
-                  Default
-                </span>
-              )}
-            </div>
-            <div className="space-y-2">
-              <div>
-                <div className="font-semibold">Browser tab icon</div>
-                <p className="text-xs text-slate-500">
-                  Shown beside your business name in browser tabs and bookmarks.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="btn-ghost inline-flex cursor-pointer">
-                  {faviconSaving ? "Updating icon…" : "Upload tab icon"}
-                  <input
-                    type="file"
-                    className="sr-only"
-                    accept="image/jpeg,image/png,image/webp"
-                    disabled={faviconSaving}
-                    onChange={uploadFavicon}
-                  />
-                </label>
-                {s.faviconUrl && (
-                  <button
-                    type="button"
-                    className="btn-ghost"
-                    disabled={faviconSaving}
-                    onClick={removeFavicon}
-                  >
-                    Restore default
-                  </button>
-                )}
-              </div>
-              <p className="text-xs text-slate-500">
-                JPG, PNG or WebP, up to 1 MB.
-              </p>
-            </div>
-          </div>
           {isAdmin ? (
             <div className="grid sm:grid-cols-2 gap-3">
               {F("sessionTimeoutHours", "Session timeout (hours)", "number")}
