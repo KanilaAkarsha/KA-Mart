@@ -636,6 +636,60 @@
     box-shadow: 0 0 0 4px rgb(34 165 101 / 11%);
   }
 
+  @supports (appearance: base-select) {
+    .app-main select.input:not([multiple]) {
+      appearance: base-select;
+      padding-right: 12px;
+      background-image: none;
+    }
+
+    .app-main select.input::picker-icon {
+      color: #67788c;
+      transition: transform 150ms ease;
+    }
+
+    .app-main select.input:open::picker-icon {
+      transform: rotate(180deg);
+    }
+
+    .app-main select.input::picker(select) {
+      appearance: base-select;
+      max-height: min(320px, 50vh);
+      margin-block: 5px;
+      padding: 6px;
+      overflow: auto;
+      border: 1px solid #dfe6ed;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow:
+        0 14px 32px rgb(15 42 82 / 14%),
+        0 3px 8px rgb(15 42 82 / 6%);
+      color: #29415a;
+    }
+
+    .app-main select.input option {
+      min-height: 38px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      line-height: 1.4;
+      transition:
+        background-color 120ms ease,
+        color 120ms ease;
+    }
+
+    .app-main select.input option:hover,
+    .app-main select.input option:focus {
+      background: #f0faf4;
+      color: #126b43;
+    }
+
+    .app-main select.input option:checked {
+      background: #e8f6ed;
+      color: #126b43;
+      font-weight: 700;
+    }
+  }
+
   .recent-transactions-card select.input.w-auto {
     min-height: 36px;
     min-width: 0;
