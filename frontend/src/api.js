@@ -1,6 +1,9 @@
 import axios from "axios";
 import { notifyAuthChange } from "./utils";
-const api = axios.create({ baseURL: import.meta.env.VITE_API_URL || "/api" });
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || "/api",
+  timeout: 30000, // never leave the UI spinning on a dead connection
+});
 api.interceptors.request.use((c) => {
   const t = localStorage.getItem("kam_token");
   if (t) c.headers.Authorization = `Bearer ${t}`;
@@ -19,6 +22,11 @@ api.interceptors.response.use(
   },
 );
 export const errMsg = (e) =>
+  (e.code === "ECONNABORTED" &&
+    "The server took too long to respond. Check your connection and try again.") ||
+  (!e.response &&
+    e.code === "ERR_NETWORK" &&
+    "Cannot reach the server. Check your internet connection.") ||
   e.response?.data?.details
     ?.map((d) => `${d.path.join(".")}: ${d.message}`)
     .join("; ") ||

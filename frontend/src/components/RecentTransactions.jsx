@@ -23,6 +23,8 @@ const removeLinkedAccountDuplicates = (transactions) => {
   );
 };
 
+const DEFAULT_SORT = "date"; // the dashboard sends its list in this order
+
 export default function RecentTransactions({
   transactions: initialTransactions = [],
   hasMore: initiallyHasMore = false,
@@ -31,74 +33,77 @@ export default function RecentTransactions({
   const [hasMore, setHasMore] = useState(initiallyHasMore);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [sortBy, setSortBy] = useState("date");
+  const [sortBy, setSortBy] = useState(DEFAULT_SORT);
   const pageOffset = useRef(initialTransactions.length);
+  const requestId = useRef(0);
 
+  // Fetch the first page in the given order; responses from superseded
+  // requests are ignored so the list always matches the selected option.
+  const loadFirstPage = async (sort) => {
+    const id = ++requestId.current;
+    setLoading(true);
+    setError("");
+    try {
+      const { data } = await api.get("/reports/transactions", {
+        params: { offset: 0, sort },
+      });
+      if (id !== requestId.current) return;
+      pageOffset.current = Math.min(5, data.transactions.length);
+      setTransactions(
+        removeLinkedAccountDuplicates(data.transactions).slice(0, 5),
+      );
+      setHasMore(data.hasMore || data.transactions.length > 5);
+    } catch (e) {
+      if (id !== requestId.current) return;
+      setTransactions((current) =>
+        removeLinkedAccountDuplicates(current).slice(0, 5),
+      );
+      setError(errMsg(e));
+    } finally {
+      if (id === requestId.current) setLoading(false);
+    }
+  };
+
+  // New dashboard data arrives in the default order; keep a different
+  // selected order instead of silently showing the list in the wrong one.
   useEffect(() => {
+    if (sortBy !== DEFAULT_SORT) {
+      loadFirstPage(sortBy);
+      return;
+    }
+    requestId.current++;
     setTransactions(removeLinkedAccountDuplicates(initialTransactions));
     setHasMore(initiallyHasMore);
     pageOffset.current = initialTransactions.length;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialTransactions, initiallyHasMore]);
 
   const loadMore = async () => {
+    const id = ++requestId.current;
     setLoading(true);
     setError("");
     try {
       const { data } = await api.get("/reports/transactions", {
         params: { offset: pageOffset.current, sort: sortBy },
       });
+      if (id !== requestId.current) return;
       pageOffset.current += data.transactions.length;
       setTransactions((current) =>
         removeLinkedAccountDuplicates([...current, ...data.transactions]),
       );
       setHasMore(data.hasMore);
     } catch (e) {
-      setError(errMsg(e));
+      if (id === requestId.current) setError(errMsg(e));
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
   };
 
-  const showLess = async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const { data } = await api.get("/reports/transactions", {
-        params: { offset: 0, sort: sortBy },
-      });
-      pageOffset.current = Math.min(5, data.transactions.length);
-      setTransactions(
-        removeLinkedAccountDuplicates(data.transactions).slice(0, 5),
-      );
-      setHasMore(data.hasMore || data.transactions.length > 5);
-    } catch (e) {
-      setTransactions((current) =>
-        removeLinkedAccountDuplicates(current).slice(0, 5),
-      );
-      setError(errMsg(e));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const showLess = () => loadFirstPage(sortBy);
 
-  const changeSort = async (value) => {
+  const changeSort = (value) => {
     setSortBy(value);
-    setLoading(true);
-    setError("");
-    try {
-      const { data } = await api.get("/reports/transactions", {
-        params: { offset: 0, sort: value },
-      });
-      pageOffset.current = Math.min(5, data.transactions.length);
-      setTransactions(
-        removeLinkedAccountDuplicates(data.transactions).slice(0, 5),
-      );
-      setHasMore(data.hasMore || data.transactions.length > 5);
-    } catch (e) {
-      setError(errMsg(e));
-    } finally {
-      setLoading(false);
-    }
+    loadFirstPage(value);
   };
 
   return (
@@ -119,8 +124,8 @@ export default function RecentTransactions({
             disabled={loading}
             aria-label="Order transactions by"
           >
-            <option value="account">Latest account update</option>
             <option value="date">Transaction date</option>
+            <option value="account">Latest account update</option>
           </select>
         </label>
       </div>
@@ -152,7 +157,7 @@ export default function RecentTransactions({
                     {new Date(transaction.date).toLocaleString("en-LK", {
                       timeZone: "Asia/Colombo",
                       dateStyle: "medium",
-                      timeStyle: "short",
+                      ...(!transaction.dateOnly && { timeStyle: "short" }),
                     })}
                   </time>
                 </div>

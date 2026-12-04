@@ -13,6 +13,7 @@ const {
 const Product = require("../models/Product");
 const A = require("../lib/accounting");
 const { expectedClosing } = require("../lib/closing");
+const { netByAccount } = require("../lib/ledgerQueries");
 const wrap = (f) => (q, s, n) => f(q, s, n).catch(n);
 const day = (d) =>
   new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Colombo" });
@@ -40,6 +41,27 @@ const rng = (q) => ({
       }
     : {}),
 });
+// Sale/purchase forms send a date only ("2026-12-04"), stored as 00:00 UTC
+// (05:30 in Colombo). When it was entered that same day, the creation time is
+// the real moment of the transaction; otherwise keep the chosen date.
+const effectiveDate = (doc) => {
+  const d = new Date(doc.date || doc.createdAt);
+  const created = doc.createdAt && new Date(doc.createdAt);
+  const dateOnly =
+    d.getUTCHours() === 0 &&
+    d.getUTCMinutes() === 0 &&
+    d.getUTCSeconds() === 0 &&
+    d.getUTCMilliseconds() === 0;
+  return created && dateOnly && day(d) === day(created) ? created : d;
+};
+// True when only a day was chosen (no real time of day is known).
+const dayOnly = (doc) => {
+  const d = new Date(doc.date || doc.createdAt);
+  return +effectiveDate(doc) === +d && d.getUTCHours() === 0 &&
+    d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0 &&
+    d.getUTCMilliseconds() === 0;
+};
+const time = (v) => (v ? new Date(v).getTime() : 0);
 const recentTransactions = ({
   sales = [],
   purchases = [],
@@ -72,9 +94,13 @@ const recentTransactions = ({
     ...sales.map((sale) => ({
       id: `sale:${sale._id}`,
       type: "sale",
-      date: sale.date,
+      date: effectiveDate(sale),
+      dateOnly: dayOnly(sale),
+      createdAt: sale.createdAt,
       reference: sale.invoice,
-      amountChange: sale.total,
+      // Original invoice value: returns lower sale.total but appear as their own rows.
+      amountChange:
+        (sale.subtotal ?? sale.total) - (sale.discount || 0) + (sale.charges || 0),
       products: sale.lines.map((line) => ({
         name: productById.get(String(line.product)) || "Product",
         qty: line.qty,
@@ -84,7 +110,9 @@ const recentTransactions = ({
     ...purchases.map((purchase) => ({
       id: `purchase:${purchase._id}`,
       type: "purchase",
-      date: purchase.date,
+      date: effectiveDate(purchase),
+      dateOnly: dayOnly(purchase),
+      createdAt: purchase.createdAt,
       reference: purchase.number,
       amountChange: -purchase.total,
       products: purchase.lines.map((line) => ({
@@ -96,7 +124,9 @@ const recentTransactions = ({
     ...returns.map((returned) => ({
       id: `return:${returned._id}`,
       type: "return",
-      date: returned.date,
+      date: effectiveDate(returned),
+      dateOnly: dayOnly(returned),
+      createdAt: returned.createdAt,
       reference: returned.invoice,
       amountChange: -returned.refundValue,
       products: returned.lines.map((line) => ({
@@ -145,12 +175,19 @@ const recentTransactions = ({
           loan_repayment: "Loan repayment",
           loan_collection: "Loan collection",
           cancel: "Sale cancellation",
+          sale_receipt: "Sale payment received",
+          customer_payment: "Customer payment",
+          supplier_payment: "Supplier payment",
+          customer_refund: "Customer refund",
         };
         return {
           id: `account:${entry._id}`,
           type: "account",
           label: descriptions[entry.type] || "Account update",
-          date: entry.date,
+          date: effectiveDate(entry),
+          dateOnly: dayOnly(entry),
+          createdAt: entry.createdAt,
+          accountUpdatedAt: entry.updatedAt || entry.createdAt || entry.date,
           reference: entry.ref === "manual" ? "" : entry.ref,
           amountChange,
           products: [],
@@ -187,24 +224,33 @@ const recentTransactions = ({
     });
     transaction.sortDate =
       sortBy === "date"
-        ? transaction.date
-        : movements.reduce((latest, entry) => {
-            const updated = entry.updatedAt || entry.createdAt || entry.date;
-            return updated && (!latest || new Date(updated) > new Date(latest))
-              ? updated
-              : latest;
-          }, null) || transaction.date;
-    transaction.accountChanges = [...byAccount].map(([accountId, amount]) => ({
-      account: accountById.get(accountId).name,
-      amount,
-    }));
+        ? time(transaction.date)
+        : Math.max(
+            time(transaction.accountUpdatedAt),
+            ...movements.map((entry) =>
+              time(entry.updatedAt || entry.createdAt || entry.date),
+            ),
+          ) || time(transaction.date);
+    // Account rows already carry their own movement; only documents collect theirs.
+    if (transaction.type !== "account")
+      transaction.accountChanges = [...byAccount].map(([accountId, amount]) => ({
+        account: accountById.get(accountId).name,
+        amount,
+      }));
   });
+  // Newest first; ties broken by entry time, then id (ObjectIds grow over time).
   transactions.sort(
     (a, b) =>
-      new Date(b.sortDate) - new Date(a.sortDate) ||
-      a.id.localeCompare(b.id),
+      b.sortDate - a.sortDate ||
+      time(b.date) - time(a.date) ||
+      time(b.createdAt) - time(a.createdAt) ||
+      b.id.localeCompare(a.id),
   );
-  transactions.forEach((transaction) => delete transaction.sortDate);
+  transactions.forEach((transaction) => {
+    delete transaction.sortDate;
+    delete transaction.createdAt;
+    delete transaction.accountUpdatedAt;
+  });
   return isStaff
     ? transactions
         .filter((transaction) => transaction.type === "sale")
@@ -233,20 +279,51 @@ r.get(
     const count = offset + limit + 1;
     const isStaff = req.user.role === "staff";
     const sortBy = req.query.sort === "date" ? "date" : "account";
-    const [sales, purchases, returns, recentLedger] = await Promise.all([
-      Sale.find({ status: { $ne: "cancelled" } })
-        .sort("-date -_id")
-        .limit(count)
-        .lean(),
-      isStaff
-        ? []
-        : Purchase.find({ deleted: { $ne: true } })
-            .sort("-date -_id")
-            .limit(count)
-            .lean(),
-      isStaff ? [] : Return.find().sort("-date -_id").limit(count).lean(),
-      isStaff ? [] : Ledger.find().sort("-date -_id").limit(count).lean(),
-    ]);
+    const [recentSales, recentPurchases, recentReturns, recentLedger] =
+      await Promise.all([
+        Sale.find({ status: { $ne: "cancelled" } })
+          .sort("-date -_id")
+          .limit(count)
+          .lean(),
+        isStaff
+          ? []
+          : Purchase.find({ deleted: { $ne: true } })
+              .sort("-date -_id")
+              .limit(count)
+              .lean(),
+        isStaff ? [] : Return.find().sort("-date -_id").limit(count).lean(),
+        isStaff
+          ? []
+          : Ledger.find()
+              .sort(sortBy === "date" ? "-date -_id" : "-updatedAt -_id")
+              .limit(count)
+              .lean(),
+      ]);
+    // "Latest account update": an old sale with a fresh payment must rank by
+    // that payment, so also load the documents the recent entries refer to.
+    const touched = [
+      ...new Set(recentLedger.map((entry) => entry.ref).filter(Boolean)),
+    ];
+    const [touchedSales, touchedPurchases, touchedReturns] =
+      sortBy === "date" || !touched.length
+        ? [[], [], []]
+        : await Promise.all([
+            Sale.find({
+              invoice: { $in: touched },
+              status: { $ne: "cancelled" },
+            }).lean(),
+            Purchase.find({
+              number: { $in: touched },
+              deleted: { $ne: true },
+            }).lean(),
+            Return.find({ invoice: { $in: touched } }).lean(),
+          ]);
+    const uniq = (list) => [
+      ...new Map(list.map((doc) => [String(doc._id), doc])).values(),
+    ];
+    const sales = uniq([...recentSales, ...touchedSales]);
+    const purchases = uniq([...recentPurchases, ...touchedPurchases]);
+    const returns = uniq([...recentReturns, ...touchedReturns]);
     const linkedRefs = [
       ...sales.map((sale) => sale.invoice),
       ...purchases.map((purchase) => purchase.number),
@@ -458,6 +535,7 @@ r.get(
       ).values(),
     ];
     const lowStockDefault = settings?.lowStockDefault ?? 5;
+    const prodName = new Map(prods.map((x) => [String(x._id), x.name]));
     const pnl = A.profitAndLoss({ sales, expenses, returns });
     const salesTotals = salesSummary[0] || {};
     const purchaseTotals = purchaseSummary[0] || {};
@@ -512,7 +590,7 @@ r.get(
               .sort((a, b) => b[1] - a[1])
               .slice(0, 5)
               .map(([p, q]) => ({
-                name: prods.find((x) => String(x._id) === p)?.name,
+                name: prodName.get(p),
                 qty: q,
               })),
           }
@@ -551,7 +629,7 @@ r.get(
               .sort((a, b) => b[1] - a[1])
               .slice(0, 5)
               .map(([p, q]) => ({
-                name: prods.find((x) => String(x._id) === p)?.name,
+                name: prodName.get(p),
                 qty: q,
               })),
           }),
@@ -594,20 +672,8 @@ r.get(
 r.get(
   "/closing/:date",
   wrap(async (req, res) => {
-    const cash = await Account.find({ type: "cash" }).lean();
-    const ids = cash.map((a) => String(a._id));
-    const all = (await Ledger.find().lean()).filter((t) =>
-      ids.includes(String(t.account)),
-    );
-    const before = all.filter((t) => t.date < start(req.params.date));
-    const today = all.filter(
-      (t) => t.date >= start(req.params.date) && t.date <= end(req.params.date),
-    );
-    const opening = A.accountBalance(
-      cash.reduce((a, c) => a + c.opening, 0),
-      before,
-    );
-    const saved = await DailyClosing.findOne({ date: req.params.date });
+    const { opening, today } = await cashDay(req.params.date);
+    const saved = await DailyClosing.findOne({ date: req.params.date }).lean();
     res.json({
       ...expectedClosing({ opening, txns: today, actual: saved?.actual }),
       explanation: saved?.explanation,
@@ -624,22 +690,29 @@ r.post(
     res.json(c);
   }),
 );
-async function fetchClosing(req) {
+// Opening cash = cash-account openings + net movement before the day (summed in
+// MongoDB); only the day's own cash transactions are loaded.
+async function cashDay(d) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(start(d).getTime()))
+    throw Object.assign(new Error("Invalid date"), { status: 400 });
   const cash = await Account.find({ type: "cash" }).lean();
-  const ids = cash.map((a) => String(a._id));
-  const all = (await Ledger.find().lean()).filter((t) =>
-    ids.includes(String(t.account)),
-  );
+  const ids = cash.map((a) => a._id);
+  const [before, today] = await Promise.all([
+    netByAccount({ account: { $in: ids }, date: { $lt: start(d) } }),
+    Ledger.find({
+      account: { $in: ids },
+      date: { $gte: start(d), $lte: end(d) },
+    }).lean(),
+  ]);
+  const opening =
+    cash.reduce((a, c) => a + (c.opening || 0), 0) +
+    [...before.values()].reduce((a, v) => a + v, 0);
+  return { opening, today };
+}
+async function fetchClosing(req) {
   const d = req.params.date;
-  const opening = A.accountBalance(
-    cash.reduce((a, c) => a + c.opening, 0),
-    all.filter((t) => t.date < start(d)),
-  );
-  const b = expectedClosing({
-    opening,
-    txns: all.filter((t) => t.date >= start(d) && t.date <= end(d)),
-    actual: req.body.actual,
-  });
+  const { opening, today } = await cashDay(d);
+  const b = expectedClosing({ opening, txns: today, actual: req.body.actual });
   await DailyClosing.findOneAndUpdate(
     { date: d },
     {

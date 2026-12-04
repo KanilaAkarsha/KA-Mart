@@ -104,7 +104,9 @@ export default function TradePage({ kind, staff = false, cashier = false }) {
       const small = await shrinkImage(file);
       const fd = new FormData();
       fd.append("bill", small);
-      const { data } = await api.post("/purchases/scan-bill", fd);
+      const { data } = await api.post("/purchases/scan-bill", fd, {
+        timeout: 120000, // AI bill reading can be slow
+      });
       setF((p) => ({
         ...p,
         party: data.supplier?.id || p.party,

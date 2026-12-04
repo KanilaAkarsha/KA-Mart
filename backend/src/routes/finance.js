@@ -11,6 +11,7 @@ const {
 const Product = require("../models/Product");
 const F = require("../services/financeService");
 const { accountBalance } = require("../lib/accounting");
+const { netByAccount } = require("../lib/ledgerQueries");
 const path = require("path"),
   fs = require("fs"),
   crypto = require("crypto");
@@ -26,18 +27,16 @@ const key = (q) =>
 r.get(
   "/accounts",
   wrap(async (req, res) => {
-    const tx = await Ledger.find().lean();
+    const [accounts, net] = await Promise.all([
+      Account.find(
+        req.query.include === "archived" ? {} : { archived: { $ne: true } },
+      ).lean(),
+      netByAccount(),
+    ]);
     res.json(
-      (
-        await Account.find(
-          req.query.include === "archived" ? {} : { archived: { $ne: true } },
-        ).lean()
-      ).map((a) => ({
+      accounts.map((a) => ({
         ...a,
-        balance: accountBalance(
-          a.opening,
-          tx.filter((t) => String(t.account) === String(a._id)),
-        ),
+        balance: (a.opening || 0) + (net.get(String(a._id)) || 0),
       })),
     );
   }),
@@ -92,7 +91,10 @@ r.get(
   "/accounts/:id/transactions",
   wrap(async (req, res) =>
     res.json(
-      await Ledger.find({ account: req.params.id }).sort("-date").limit(500),
+      await Ledger.find({ account: req.params.id })
+        .sort("-date")
+        .limit(500)
+        .lean(),
     ),
   ),
 );
@@ -238,7 +240,7 @@ r.post(
 r.get(
   "/expenses",
   wrap(async (req, res) =>
-    res.json(await Expense.find().sort("-date").limit(500)),
+    res.json(await Expense.find().sort("-date").limit(500).lean()),
   ),
 );
 r.post(

@@ -30,9 +30,12 @@ r.get(
   "/",
   wrap(async (req, res) =>
     res.json(
-      await Sale.find(req.query.status ? { status: req.query.status } : {})
+      await Sale.find(
+        req.query.status ? { status: String(req.query.status) } : {},
+      )
         .sort("-date")
-        .limit(200),
+        .limit(200)
+        .lean(),
     ),
   ),
 );

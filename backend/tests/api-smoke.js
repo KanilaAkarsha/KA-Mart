@@ -1,4 +1,4 @@
-const B = "http://localhost:5000/api";
+const B = process.env.SMOKE_API || "http://localhost:5000/api";
 let T = "";
 const call = async (m, p, b, h = {}) => {
   const r = await fetch(B + p, {

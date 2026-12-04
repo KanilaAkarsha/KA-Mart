@@ -16,18 +16,33 @@ function crud(Model, kind) {
   r.get(
     "/",
     wrap(async (req, res) => {
-      const list = await Model.find(
-        req.query.q ? { name: new RegExp(req.query.q, "i") } : {},
-      ).lean();
-      const docs =
-        kind === "supplier"
-          ? await Purchase.find({ deleted: { $ne: true } }).lean()
-          : await Sale.find({ status: { $ne: "cancelled" } }).lean();
+      const q = req.query.q ? String(req.query.q).slice(0, 100) : "";
+      const [list, sums] = await Promise.all([
+        Model.find(
+          q
+            ? { name: new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") }
+            : {},
+        ).lean(),
+        (kind === "supplier" ? Purchase : Sale).aggregate([
+          {
+            $match:
+              kind === "supplier"
+                ? { deleted: { $ne: true }, supplier: { $ne: null } }
+                : { status: { $ne: "cancelled" }, customer: { $ne: null } },
+          },
+          {
+            $group: {
+              _id: `$${kind}`,
+              total: { $sum: { $ifNull: ["$total", 0] } },
+              paid: { $sum: { $ifNull: ["$paid", 0] } },
+            },
+          },
+        ]),
+      ]);
+      const byParty = new Map(sums.map((x) => [String(x._id), x]));
       res.json(
         list.map((p) => {
-          const mine = docs.filter((d) => String(d[kind]) === String(p._id));
-          const total = mine.reduce((a, d) => a + d.total, 0),
-            paid = mine.reduce((a, d) => a + d.paid, 0);
+          const { total = 0, paid = 0 } = byParty.get(String(p._id)) || {};
           return { ...p, total, paid, outstanding: total - paid };
         }),
       );

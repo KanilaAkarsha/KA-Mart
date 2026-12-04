@@ -1,12 +1,18 @@
 const { Schema, model } = require("mongoose");
 const ref = (r) => ({ type: Schema.Types.ObjectId, ref: r });
+// Attach secondary indexes for the date-range / lookup queries used by reports.
+const indexed = (schema, ...indexes) => {
+  indexes.forEach((i) => schema.index(i));
+  return schema;
+};
 exports.Counter = model(
   "Counter",
   new Schema({ _id: String, seq: { type: Number, default: 0 } }),
 );
 exports.Purchase = model(
   "Purchase",
-  new Schema(
+  indexed(
+    new Schema(
     {
       number: { type: String, unique: true },
       idempotencyKey: { type: String, unique: true, sparse: true, select: false },
@@ -36,10 +42,14 @@ exports.Purchase = model(
     },
     { timestamps: true },
   ),
+    { date: -1 },
+    { supplier: 1 },
+  ),
 );
 exports.Sale = model(
   "Sale",
-  new Schema(
+  indexed(
+    new Schema(
     {
       invoice: { type: String, unique: true },
       idempotencyKey: { type: String, unique: true, sparse: true, select: false },
@@ -68,6 +78,10 @@ exports.Sale = model(
     },
     { timestamps: true },
   ),
+    { date: -1 },
+    { customer: 1 },
+    { status: 1, date: -1 },
+  ),
 );
 exports.Account = model(
   "Account",
@@ -86,7 +100,8 @@ exports.Account = model(
 );
 exports.Ledger = model(
   "FinancialTransaction",
-  new Schema(
+  indexed(
+    new Schema(
     {
       account: { ...ref("Account"), required: true },
       type: { type: String, required: true },
@@ -100,10 +115,15 @@ exports.Ledger = model(
     },
     { timestamps: true },
   ),
+    { account: 1, date: -1 },
+    { date: -1 },
+    { ref: 1 },
+  ),
 ); // key = idempotency, blocks duplicate payments
 exports.Loan = model(
   "Loan",
-  new Schema(
+  indexed(
+    new Schema(
     {
       idempotencyKey: {
         type: String,
@@ -122,10 +142,13 @@ exports.Loan = model(
     },
     { timestamps: true },
   ),
+    { date: -1 },
+  ),
 );
 exports.StockMovement = model(
   "StockMovement",
-  new Schema({
+  indexed(
+    new Schema({
     product: ref("Product"),
     type: String,
     qty: Number,
@@ -134,10 +157,14 @@ exports.StockMovement = model(
     ref: String,
     date: { type: Date, default: Date.now },
   }),
+    { product: 1, date: -1 },
+    { date: -1 },
+  ),
 );
 exports.Expense = model(
   "Expense",
-  new Schema(
+  indexed(
+    new Schema(
     {
       date: { type: Date, default: Date.now },
       category: String,
@@ -150,10 +177,13 @@ exports.Expense = model(
     },
     { timestamps: true },
   ),
+    { date: -1 },
+  ),
 );
 exports.Return = model(
   "Return",
-  new Schema(
+  indexed(
+    new Schema(
     {
       idempotencyKey: {
         type: String,
@@ -173,6 +203,9 @@ exports.Return = model(
       date: { type: Date, default: Date.now },
     },
     { timestamps: true },
+  ),
+    { date: -1 },
+    { sale: 1 },
   ),
 );
 exports.DailyClosing = model(

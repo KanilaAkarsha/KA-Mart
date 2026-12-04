@@ -54,19 +54,25 @@ r.get(
     }
     if (category) f.category = category;
     f.deleted = { $ne: true };
-    let all = await Product.find(f).sort("-createdAt");
-    if (low) all = all.filter((p) => p.qty <= lowStockDefault);
-    const items = all.slice((safePage - 1) * safeLimit, safePage * safeLimit);
+    if (low) f.qty = { $lte: lowStockDefault };
+    const [items, total] = await Promise.all([
+      Product.find(f)
+        .sort("-createdAt")
+        .skip((safePage - 1) * safeLimit)
+        .limit(safeLimit)
+        .lean(),
+      Product.countDocuments(f),
+    ]);
     res.json({
       items: items.map((p) => ({
-        ...p.toObject(),
+        ...p,
         avgCost: p.qty ? Math.round(p.totalCost / p.qty) : 0,
         potentialSales: p.qty * p.sellingPrice,
         inventoryCost: p.totalCost,
         potentialProfit: p.qty * p.sellingPrice - p.totalCost,
         isLowStock: p.qty <= lowStockDefault,
       })),
-      total: all.length,
+      total,
     });
   }),
 );

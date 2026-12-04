@@ -103,4 +103,5 @@ module.exports = {
   inventoryValue,
   returnedValue,
   returnSettlement,
+  IN_TYPES: IN,
 };

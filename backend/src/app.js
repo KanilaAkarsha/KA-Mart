@@ -4,6 +4,7 @@ const rateLimit = require("express-rate-limit");
 const { auth } = require("./middleware/auth");
 const { notFound, errorHandler } = require("./middleware/error");
 const app = express();
+app.disable("x-powered-by");
 const allowedOrigins = new Set(
   [process.env.CLIENT_ORIGIN, "http://localhost:5173", "http://localhost:5174"].filter(Boolean),
 );
@@ -33,7 +34,10 @@ app.use(
   rateLimit({ windowMs: 15 * 60 * 1000, max: 30 }),
   require("./routes/auth"),
 );
-app.get("/api/health", (_, res) => res.json({ ok: true }));
+app.get("/api/health", (_, res) => {
+  const db = require("mongoose").connection.readyState === 1;
+  res.status(db ? 200 : 503).json({ ok: db, db: db ? "up" : "down" });
+});
 app.use("/api/products", auth, require("./routes/products"));
 app.use("/api/users", auth, require("./routes/users"));
 const adminOnly = (req, res, next) =>

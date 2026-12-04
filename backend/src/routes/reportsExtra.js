@@ -1,4 +1,5 @@
 const r = require("express").Router();
+const { netByAccount } = require("../lib/ledgerQueries");
 const {
   Sale,
   Purchase,
@@ -192,7 +193,7 @@ const REPORTS = {
     };
   },
   accounts: async () => {
-    const tx = await Ledger.find().lean();
+    const net = await netByAccount();
     return {
       columns: C(
         ["name", "Account"],
@@ -203,10 +204,7 @@ const REPORTS = {
       rows: (await Account.find({ archived: { $ne: true } }).lean()).map(
         (a) => ({
           ...a,
-          balance: A.accountBalance(
-            a.opening,
-            tx.filter((t) => String(t.account) === String(a._id)),
-          ),
+          balance: (a.opening || 0) + (net.get(String(a._id)) || 0),
         }),
       ),
     };
