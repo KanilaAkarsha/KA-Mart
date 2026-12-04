@@ -22,7 +22,8 @@ import {
   Menu,
   X,
 } from "lucide-react";
-import { currentUser } from "../utils";
+import { currentUser, tokenPayload } from "../utils";
+import api from "../api";
 import BrandLogo from "./BrandLogo";
 const nav = [
   ["/", "Dashboard", LayoutDashboard],
@@ -43,9 +44,26 @@ const nav = [
   ["/closing", "Daily Closing", ClipboardCheck],
   ["/settings", "Settings", Settings],
 ];
+const clock = (ms) => {
+  const d = new Date(ms);
+  const sameDay =
+    d.toLocaleDateString("en-CA", { timeZone: "Asia/Colombo" }) ===
+    new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Colombo" });
+  return d.toLocaleString("en-LK", {
+    timeZone: "Asia/Colombo",
+    ...(sameDay ? {} : { month: "short", day: "numeric" }),
+    hour: "numeric",
+    minute: "2-digit",
+  });
+};
 export default function Layout() {
   const [open, setOpen] = useState(false);
   const user = currentUser();
+  const payload = tokenPayload();
+  const session = {
+    loginAt: payload.iat && payload.iat * 1000,
+    endsAt: payload.exp && payload.exp * 1000,
+  };
   const isStaff = user.role === "staff";
   const cashierAllowed = !isStaff || user.cashierAccess !== false;
   return (
@@ -98,11 +116,24 @@ export default function Layout() {
               <span className="block truncate text-sm font-medium">
                 {user.role === "staff" ? "Staff account" : "Administrator"}
               </span>
-              <span className="block text-xs text-slate-400">KA Mart</span>
+              <span className="block text-xs text-slate-400">
+                {session.loginAt
+                  ? `Logged in ${clock(session.loginAt)}`
+                  : "KA Mart"}
+              </span>
+              {session.endsAt && (
+                <span className="block text-xs text-slate-400">
+                  Session ends {clock(session.endsAt)}
+                </span>
+              )}
             </span>
           </div>
           <button
-            onClick={() => {
+            onClick={async () => {
+              // Record the logout time; never block logging out on the network.
+              await api
+                .post("/auth/logout", null, { timeout: 4000 })
+                .catch(() => {});
               localStorage.removeItem("kam_token");
               localStorage.removeItem("kam_user");
               window.location.assign("/login");

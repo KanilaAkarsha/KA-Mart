@@ -5,6 +5,7 @@ import { useToast } from "../components/DataPage";
 import { currentUser } from "../utils";
 import PageHeading from "../components/PageHeading";
 import PageSkeleton from "../components/LoadingSkeleton";
+import LoginActivity from "../components/LoginActivity";
 const LISTS = [
   ["expenseCategories", "Expense categories"],
   ["productCategories", "Product categories"],
@@ -183,6 +184,7 @@ export default function Settings() {
           )}
         </div>
       )}
+      {isAdmin && <LoginActivity users={users} />}
       <form onSubmit={change} className="card space-y-3">
         <div className="font-semibold">Change password</div>
         <div className="grid sm:grid-cols-2 gap-3">
