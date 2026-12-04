@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -25,6 +25,7 @@ import {
 import { currentUser, tokenPayload } from "../utils";
 import api from "../api";
 import BrandLogo from "./BrandLogo";
+import PageSkeleton from "./LoadingSkeleton";
 const nav = [
   ["/", "Dashboard", LayoutDashboard],
   ["/products", "Products", Package],
@@ -171,7 +172,9 @@ export default function Layout() {
           </span>
         </header>
         <main className="app-main p-4 md:p-6">
-          <Outlet />
+          <Suspense fallback={<PageSkeleton />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>
