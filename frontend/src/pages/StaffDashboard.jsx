@@ -5,6 +5,7 @@ import { rs } from "../utils";
 import LowStock from "../components/LowStock";
 import RecentTransactions from "../components/RecentTransactions";
 import PageHeading from "../components/PageHeading";
+import { DashboardSkeleton } from "../components/LoadingSkeleton";
 
 export default function StaffDashboard() {
   const [data, setData] = useState(null);
@@ -16,7 +17,7 @@ export default function StaffDashboard() {
       .catch((e) => setError(errMsg(e)));
   }, []);
   if (error) return <div className="text-sm text-red-600">{error}</div>;
-  if (!data) return <div>Loading…</div>;
+  if (!data) return <DashboardSkeleton />;
   return (
     <div className="space-y-4">
       <PageHeading title="Sales Dashboard" subtitle="Sales activity and stock alerts for your store." icon={LayoutDashboard} />

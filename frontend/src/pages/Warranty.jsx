@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import api from "../api";
 import { rs, ymd } from "../utils";
 import BrandLogo from "../components/BrandLogo";
+import { SkeletonPanel } from "../components/LoadingSkeleton";
 
 const expiry = (date, months) => {
   const d = new Date(date);
@@ -29,7 +30,12 @@ export default function Warranty() {
     [sale],
   );
 
-  if (!sale) return <div className="p-6">Loading…</div>;
+  if (!sale)
+    return (
+      <div className="document-card max-w-2xl mx-auto bg-white p-8 my-4 border">
+        <SkeletonPanel rows={6} />
+      </div>
+    );
   return (
     <div className="document-card max-w-2xl mx-auto bg-white p-8 my-4 border">
       <div className="no-print flex gap-2 mb-4">

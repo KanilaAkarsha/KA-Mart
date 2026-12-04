@@ -4,6 +4,7 @@ import api, { errMsg } from "../api";
 import { useToast } from "../components/DataPage";
 import { currentUser } from "../utils";
 import PageHeading from "../components/PageHeading";
+import PageSkeleton from "../components/LoadingSkeleton";
 const LISTS = [
   ["expenseCategories", "Expense categories"],
   ["productCategories", "Product categories"],
@@ -78,7 +79,7 @@ export default function Settings() {
       show(errMsg(x), true);
     }
   };
-  if (!s) return <div>Loading…</div>;
+  if (!s) return <PageSkeleton />;
   const F = (k, l, type = "text") => (
     <label className="block">
       <span className="lbl">{l}</span>

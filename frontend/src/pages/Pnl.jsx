@@ -3,6 +3,7 @@ import { TrendingUp } from "lucide-react";
 import api, { errMsg } from "../api";
 import { rs, presets } from "../utils";
 import PageHeading from "../components/PageHeading";
+import { SkeletonPanel } from "../components/LoadingSkeleton";
 export default function Pnl() {
   const P = presets();
   const [r, setR] = useState(P["This month"]);
@@ -51,7 +52,7 @@ export default function Pnl() {
                 <span>{rs(v)}</span>
               </div>
             ))
-          : "Loading…"}
+          : <SkeletonPanel rows={8} />}
       </div>
       <p className="text-xs text-slate-500">
         Cost of goods sold counts only stock actually sold (weighted average).

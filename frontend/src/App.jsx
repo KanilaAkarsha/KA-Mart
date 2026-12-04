@@ -9,6 +9,7 @@ import {
 import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
 import DataPage from "./components/DataPage";
+import PageSkeleton from "./components/LoadingSkeleton";
 const Login = lazy(() => import("./pages/Login"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const TradePage = lazy(() => import("./pages/TradePage"));
@@ -91,7 +92,7 @@ export default function App() {
   const staff = user.role === "staff";
   const cashierAllowed = !staff || user.cashierAccess !== false;
   return (
-    <Suspense fallback={<div className="workspace-loading">Loading page…</div>}>
+    <Suspense fallback={<PageSkeleton />}>
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route

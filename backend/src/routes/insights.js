@@ -18,6 +18,18 @@ const day = (d) =>
   new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Colombo" });
 const start = (s) => new Date(`${s}T00:00:00+05:30`);
 const end = (s) => new Date(`${s}T23:59:59.999+05:30`);
+const ACCOUNT_IN_TYPES = [
+  "sale_receipt",
+  "customer_payment",
+  "supplier_refund",
+  "deposit",
+  "owner_contribution",
+  "transfer_in",
+  "other_income",
+  "expense_reversal",
+  "loan_received",
+  "loan_collection",
+];
 const rng = (q) => ({
   ...(q.from || q.to
     ? {
@@ -307,54 +319,154 @@ r.get(
   wrap(async (req, res) => {
     const f = rng(req.query);
     const today = day(new Date());
+    const isStaff = req.user.role === "staff";
+    const todayStart = start(today);
+    const todayEnd = end(today);
     const [
       sales,
-      allSales,
-      purchases,
+      salesSummary,
+      purchaseSummary,
       recentSales,
       recentPurchases,
       recentReturns,
       expenses,
       returns,
       accts,
-      tx,
+      accountTotals,
+      recentLedger,
       prods,
       loans,
       settings,
     ] = await Promise.all([
         Sale.find(f).lean(),
-        Sale.find().lean(),
-        Purchase.find({ deleted: { $ne: true } }).lean(),
+        Sale.aggregate([
+          { $match: { status: { $ne: "cancelled" } } },
+          {
+            $group: {
+              _id: null,
+              customerOutstanding: {
+                $sum: {
+                  $subtract: [
+                    { $ifNull: ["$total", 0] },
+                    { $ifNull: ["$paid", 0] },
+                  ],
+                },
+              },
+              salesToday: {
+                $sum: {
+                  $cond: [
+                    {
+                      $and: [
+                        { $gte: ["$date", todayStart] },
+                        { $lte: ["$date", todayEnd] },
+                      ],
+                    },
+                    { $ifNull: ["$total", 0] },
+                    0,
+                  ],
+                },
+              },
+            },
+          },
+        ]),
+        isStaff
+          ? Promise.resolve([])
+          : Purchase.aggregate([
+              { $match: { deleted: { $ne: true } } },
+              {
+                $group: {
+                  _id: null,
+                  supplierOutstanding: {
+                    $sum: {
+                      $subtract: [
+                        { $ifNull: ["$total", 0] },
+                        { $ifNull: ["$paid", 0] },
+                      ],
+                    },
+                  },
+                  purchasesToday: {
+                    $sum: {
+                      $cond: [
+                        {
+                          $and: [
+                            { $gte: ["$date", todayStart] },
+                            { $lte: ["$date", todayEnd] },
+                          ],
+                        },
+                        { $ifNull: ["$total", 0] },
+                        0,
+                      ],
+                    },
+                  },
+                },
+              },
+            ]),
         Sale.find({ status: { $ne: "cancelled" } })
-          .sort("-date")
-          .limit(6)
+          .sort("-date -_id")
+          .limit(21)
           .lean(),
-        Purchase.find({ deleted: { $ne: true } })
-          .sort("-date")
-          .limit(6)
-          .lean(),
-        Return.find().sort("-date").limit(6).lean(),
+        isStaff
+          ? Promise.resolve([])
+          : Purchase.find({ deleted: { $ne: true } })
+              .sort("-date -_id")
+              .limit(21)
+              .lean(),
+        isStaff
+          ? Promise.resolve([])
+          : Return.find().sort("-date -_id").limit(21).lean(),
         Expense.find(f).lean(),
         Return.find(f).lean(),
-        Account.find().lean(),
-        Ledger.find().lean(),
+        isStaff ? Promise.resolve([]) : Account.find().lean(),
+        isStaff
+          ? Promise.resolve([])
+          : Ledger.aggregate([
+              { $match: { reversed: { $ne: true } } },
+              {
+                $group: {
+                  _id: "$account",
+                  balance: {
+                    $sum: {
+                      $cond: [
+                        { $in: ["$type", ACCOUNT_IN_TYPES] },
+                        "$amount",
+                        { $multiply: ["$amount", -1] },
+                      ],
+                    },
+                  },
+                },
+              },
+            ]),
+        isStaff ? [] : Ledger.find().sort("-date -_id").limit(21).lean(),
         Product.find().lean(),
-        Loan.find().lean(),
+        isStaff ? Promise.resolve([]) : Loan.find().lean(),
         Settings.findById("main").lean(),
       ]);
+    const linkedRefs = [
+      ...recentSales.map((sale) => sale.invoice),
+      ...recentPurchases.map((purchase) => purchase.number),
+      ...recentReturns.map((returned) => returned.invoice),
+    ].filter(Boolean);
+    const linkedLedger = isStaff
+      ? []
+      : await Ledger.find({ ref: { $in: linkedRefs } }).lean();
+    const transactionLedger = [
+      ...new Map(
+        [...recentLedger, ...linkedLedger].map((entry) => [
+          String(entry._id),
+          entry,
+        ]),
+      ).values(),
+    ];
     const lowStockDefault = settings?.lowStockDefault ?? 5;
-    const isStaff = req.user.role === "staff";
     const pnl = A.profitAndLoss({ sales, expenses, returns });
-    const ledgerByAccount = new Map();
-    tx.forEach((entry) => {
-      const accountId = String(entry.account);
-      const entries = ledgerByAccount.get(accountId) || [];
-      entries.push(entry);
-      ledgerByAccount.set(accountId, entries);
-    });
+    const salesTotals = salesSummary[0] || {};
+    const purchaseTotals = purchaseSummary[0] || {};
+    const ledgerTotals = new Map(
+      accountTotals.map((total) => [String(total._id), total.balance]),
+    );
     const bal = accts.map((a) => ({
       ...a,
-      balance: A.accountBalance(a.opening, ledgerByAccount.get(String(a._id)) || []),
+      balance: a.opening + (ledgerTotals.get(String(a._id)) || 0),
     }));
     const series = {};
     const bump = (d, k, v) => {
@@ -377,7 +489,7 @@ r.get(
       sales: recentSales,
       purchases: recentPurchases,
       returns: recentReturns,
-      ledger: tx,
+      ledger: transactionLedger,
       accounts: accts,
       products: prods,
       isStaff,
@@ -395,9 +507,7 @@ r.get(
             lowStock: prods
               .filter((p) => p.qty <= lowStockDefault)
               .map((p) => ({ _id: p._id, name: p.name, qty: p.qty })),
-            salesToday: allSales
-              .filter((s) => s.status !== "cancelled" && day(s.date) === today)
-              .reduce((a, s) => a + s.total, 0),
+            salesToday: salesTotals.salesToday || 0,
             bestSellers: Object.entries(sold)
               .sort((a, b) => b[1] - a[1])
               .slice(0, 5)
@@ -420,13 +530,8 @@ r.get(
               .map(({ name, type, balance }) => ({ name, type, balance })),
             inventoryValue: A.inventoryValue(prods),
             inventoryUnits: prods.reduce((sum, product) => sum + product.qty, 0),
-            supplierOutstanding: purchases.reduce(
-              (a, p) => a + p.total - p.paid,
-              0,
-            ),
-            customerOutstanding: allSales
-              .filter((s) => s.status !== "cancelled")
-              .reduce((a, s) => a + s.total - s.paid, 0),
+            supplierOutstanding: purchaseTotals.supplierOutstanding || 0,
+            customerOutstanding: salesTotals.customerOutstanding || 0,
             loanReceivables: loans
               .filter((loan) => loan.direction === "lent")
               .reduce((sum, loan) => sum + loan.principal - loan.paid, 0),
@@ -437,12 +542,8 @@ r.get(
             lowStock: prods
               .filter((p) => p.qty <= lowStockDefault)
               .map((p) => ({ _id: p._id, name: p.name, qty: p.qty })),
-            salesToday: allSales
-              .filter((s) => s.status !== "cancelled" && day(s.date) === today)
-              .reduce((a, s) => a + s.total, 0),
-            purchasesToday: purchases
-              .filter((p) => day(p.date) === today)
-              .reduce((a, p) => a + p.total, 0),
+            salesToday: salesTotals.salesToday || 0,
+            purchasesToday: purchaseTotals.purchasesToday || 0,
             series: Object.values(series).sort((a, b) =>
               a.date.localeCompare(b.date),
             ),

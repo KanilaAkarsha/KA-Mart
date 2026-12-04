@@ -5,6 +5,7 @@ import { rs, presets } from "../utils";
 import BrandLogo from "../components/BrandLogo";
 import PageHeading from "../components/PageHeading";
 import { FileBarChart } from "lucide-react";
+import { SkeletonPanel } from "../components/LoadingSkeleton";
 const NAMES = {
   sales: "Sales",
   purchases: "Purchases",
@@ -102,7 +103,7 @@ export default function Reports({ fixed }) {
       {err && <div className="text-red-600 text-sm">{err}</div>}
       <div className="card overflow-x-auto p-0">
         {!d ? (
-          <div className="p-4">Loading…</div>
+          <SkeletonPanel rows={8} />
         ) : (
           <table className="w-full">
             <thead>

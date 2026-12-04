@@ -4,6 +4,7 @@ import api, { errMsg } from "../api";
 import { toMinor, isNum, ymd, rs } from "../utils";
 import PageHeading from "./PageHeading";
 import { Database } from "lucide-react";
+import { SkeletonRows } from "./LoadingSkeleton";
 export function useToast() {
   const [t, set] = useState(null);
   const show = (m, bad) => {
@@ -58,18 +59,21 @@ export function Field({ f, value, onChange, opts }) {
 export const useOptions = (fields) => {
   const [o, set] = useState({});
   useEffect(() => {
-    fields
-      .filter((f) => f.setting)
-      .forEach((f) =>
-        api.get("/settings").then((r) =>
-          set((p) => ({
-            ...p,
-            [f.name]: (r.data[f.setting] || []).map((v) => ({
-              value: v,
-              label: v,
-            })),
-          })),
-        ),
+    const settingFields = fields.filter((field) => field.setting);
+    if (settingFields.length)
+      api.get("/settings").then((r) =>
+        set((previous) => ({
+          ...previous,
+          ...Object.fromEntries(
+            settingFields.map((field) => [
+              field.name,
+              (r.data[field.setting] || []).map((value) => ({
+                value,
+                label: value,
+              })),
+            ]),
+          ),
+        })),
       );
     fields
       .filter((f) => f.endpoint)
@@ -108,15 +112,31 @@ export default function DataPage({
   const [toast, show] = useToast();
   const opts = useOptions(fields || []);
   const canEdit = editable && !readOnly && fields?.length;
-  const load = () => {
+  const load = (signal) => {
     setLoading(true);
     api
-      .get(`${endpoint}?${query}${q ? `&q=${encodeURIComponent(q)}` : ""}`)
-      .then((r) => setRows(r.data.items || r.data))
-      .catch((e) => show(errMsg(e), true))
-      .finally(() => setLoading(false));
+      .get(
+        `${endpoint}?${query}${q ? `&q=${encodeURIComponent(q)}` : ""}`,
+        { signal },
+      )
+      .then((r) => {
+        if (!signal?.aborted) setRows(r.data.items || r.data);
+      })
+      .catch((e) => {
+        if (!signal?.aborted) show(errMsg(e), true);
+      })
+      .finally(() => {
+        if (!signal?.aborted) setLoading(false);
+      });
   };
-  useEffect(load, [endpoint, q]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => load(controller.signal), q ? 220 : 0);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [endpoint, q]);
   const sorted = useMemo(
     () =>
       sort ? [...rows].sort((a, b) => (a[sort] > b[sort] ? 1 : -1)) : rows,
@@ -245,11 +265,7 @@ export default function DataPage({
           </thead>
           <tbody>
             {loading ? (
-              <tr>
-                <td className="td" colSpan={span}>
-                  Loading…
-                </td>
-              </tr>
+              <SkeletonRows columns={span} rows={6} />
             ) : !pageRows.length ? (
               <tr>
                 <td

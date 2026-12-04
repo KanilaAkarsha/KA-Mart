@@ -342,6 +342,106 @@
     font-weight: 600;
   }
 
+  .skeleton-shimmer {
+    display: block;
+    border-radius: 9px;
+    background: linear-gradient(100deg, #edf1f3 25%, #f8faf9 42%, #edf1f3 62%);
+    background-size: 220% 100%;
+    animation: skeleton-sweep 1.35s ease-in-out infinite;
+  }
+
+  .page-skeleton {
+    display: grid;
+    gap: 18px;
+    max-width: 1200px;
+    margin: 8px auto;
+  }
+
+  .page-skeleton-heading {
+    width: min(360px, 70%);
+    height: 66px;
+    border-radius: 14px;
+  }
+
+  .page-skeleton-toolbar {
+    width: 100%;
+    height: 48px;
+    border-radius: 12px;
+  }
+
+  .page-skeleton-table {
+    width: 100%;
+    height: min(420px, 48vh);
+    border-radius: 16px;
+  }
+
+  .dashboard-skeleton {
+    display: grid;
+    gap: 18px;
+  }
+
+  .dashboard-skeleton-hero {
+    height: 116px;
+    border-radius: 20px;
+  }
+
+  .dashboard-skeleton-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .dashboard-skeleton-metric {
+    height: 112px;
+    border-radius: 15px;
+  }
+
+  .dashboard-skeleton-charts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .dashboard-skeleton-chart {
+    height: 300px;
+    border-radius: 18px;
+  }
+
+  .skeleton-cell {
+    width: 62%;
+    height: 13px;
+  }
+
+  .skeleton-cell.wide {
+    width: 84%;
+  }
+
+  .skeleton-panel {
+    display: grid;
+    gap: 14px;
+    padding: 12px 2px;
+  }
+
+  .skeleton-line {
+    width: 100%;
+    height: 15px;
+  }
+
+  .skeleton-line:nth-child(2n) {
+    width: 83%;
+  }
+
+  @keyframes skeleton-sweep {
+    from { background-position: 100% 0; }
+    to { background-position: -120% 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton-shimmer {
+      animation: none;
+    }
+  }
+
   .page-heading {
     display: flex;
     min-width: 230px;
@@ -970,6 +1070,30 @@
     font-size: 12px;
   }
 
+  .chart-skeleton-heading {
+    display: flex;
+    height: 76px;
+    align-items: center;
+    gap: 11px;
+    padding: 14px 18px;
+    border-bottom: 1px solid #eef2ef;
+  }
+
+  .chart-skeleton-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .chart-skeleton-title {
+    width: min(200px, 50%);
+    height: 32px;
+  }
+
+  .chart-skeleton-canvas {
+    height: 280px;
+    margin: 14px;
+  }
+
   .dashboard-page {
     color: #172b4d;
   }
@@ -1468,10 +1592,27 @@
       gap: 12px;
     }
 
+    .dashboard-skeleton-metrics {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dashboard-skeleton-charts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .dashboard-skeleton-chart {
+      height: 245px;
+    }
+
     .chart-canvas {
       height: 260px;
       padding-right: 7px;
       padding-left: 1px;
+    }
+
+    .chart-skeleton-canvas {
+      height: 226px;
+      margin: 12px;
     }
 
     .product-chart-canvas {

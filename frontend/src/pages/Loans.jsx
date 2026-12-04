@@ -3,6 +3,7 @@ import { HandCoins } from "lucide-react";
 import PageHeading from "../components/PageHeading";
 import api, { errMsg } from "../api";
 import { rs, toMinor, ymd } from "../utils";
+import { SkeletonRows } from "../components/LoadingSkeleton";
 
 export default function Loans() {
   const [loans, setLoans] = useState([]);
@@ -16,14 +17,20 @@ export default function Loans() {
   });
   const [payment, setPayment] = useState(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const loanKey = useRef(crypto.randomUUID());
-  const load = () =>
-    Promise.all([api.get("/loans"), api.get("/accounts")]).then(([l, a]) => {
-      setLoans(l.data);
-      setAccounts(a.data);
-    });
+  const load = () => {
+    setLoading(true);
+    return Promise.all([api.get("/loans"), api.get("/accounts")])
+      .then(([l, a]) => {
+        setLoans(l.data);
+        setAccounts(a.data);
+      })
+      .catch((e) => setError(errMsg(e)))
+      .finally(() => setLoading(false));
+  };
   useEffect(() => {
     load();
   }, []);
@@ -168,7 +175,9 @@ export default function Loans() {
             </tr>
           </thead>
           <tbody>
-            {!rows.length ? (
+            {loading ? (
+              <SkeletonRows columns={7} rows={5} />
+            ) : !rows.length ? (
               <tr>
                 <td className="td text-slate-500" colSpan={7}>
                   No loans recorded.

@@ -3,12 +3,20 @@ import { Scale } from "lucide-react";
 import api from "../api";
 import { rs, ymd } from "../utils";
 import PageHeading from "../components/PageHeading";
+import { SkeletonRows } from "../components/LoadingSkeleton";
 export default function Payables() {
   const [tab, setTab] = useState("payables");
   const [rows, setRows] = useState([]);
   const [only, setOnly] = useState(false);
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
-    api.get(`/reports/${tab}`).then((r) => setRows(r.data));
+    let active = true;
+    setLoading(true);
+    api
+      .get(`/reports/${tab}`)
+      .then((r) => active && setRows(r.data))
+      .finally(() => active && setLoading(false));
+    return () => { active = false; };
   }, [tab]);
   const list = only ? rows.filter((x) => x.overdue) : rows;
   const total = list.reduce((a, x) => a + x.outstanding, 0);
@@ -64,14 +72,16 @@ export default function Payables() {
             </tr>
           </thead>
           <tbody>
-            {!list.length && (
+            {loading ? (
+              <SkeletonRows columns={7} rows={5} />
+            ) : !list.length ? (
               <tr>
                 <td className="td text-slate-500" colSpan={7}>
                   Nothing outstanding.
                 </td>
               </tr>
-            )}
-            {list.map((x) => (
+            ) : null}
+            {!loading && list.map((x) => (
               <tr key={x._id}>
                 <td className="td">{x.number || x.invoice}</td>
                 <td className="td">{ymd(x.date)}</td>

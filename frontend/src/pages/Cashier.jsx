@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import api, { errMsg } from "../api";
 import { Users } from "lucide-react";
 import PageHeading from "../components/PageHeading";
+import { SkeletonRows } from "../components/LoadingSkeleton";
 
 const blank = { name: "", email: "", password: "", role: "staff" };
 
@@ -10,12 +11,16 @@ export default function Cashier() {
   const [form, setForm] = useState(blank);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [loadingUsers, setLoadingUsers] = useState(true);
 
-  const load = () =>
-    api
+  const load = () => {
+    setLoadingUsers(true);
+    return api
       .get("/users")
       .then((r) => setUsers(r.data))
-      .catch((e) => setError(errMsg(e)));
+      .catch((e) => setError(errMsg(e)))
+      .finally(() => setLoadingUsers(false));
+  };
   useEffect(() => {
     load();
   }, []);
@@ -121,14 +126,16 @@ export default function Cashier() {
             </tr>
           </thead>
           <tbody>
-            {!users.length && (
+            {loadingUsers ? (
+              <SkeletonRows columns={5} rows={4} />
+            ) : !users.length ? (
               <tr>
                 <td className="td text-slate-500" colSpan={5}>
                   No users found.
                 </td>
               </tr>
-            )}
-            {users.map((user) => (
+            ) : null}
+            {!loadingUsers && users.map((user) => (
               <tr key={user._id}>
                 <td className="td">{user.name}</td>
                 <td className="td">{user.email}</td>

@@ -13,6 +13,7 @@ import api, { errMsg } from "../api";
 import { rs, toMinor, ymd, shrinkImage } from "../utils";
 import { useToast } from "../components/DataPage";
 import PageHeading from "../components/PageHeading";
+import { SkeletonRows } from "../components/LoadingSkeleton";
 const Lbl = ({ t, children, cls = "" }) => (
   <label className={`block ${cls}`}>
     <span className="lbl">{t}</span>
@@ -33,6 +34,7 @@ const groupSaleLines = (lines) => {
 export default function TradePage({ kind, staff = false, cashier = false }) {
   const sale = kind === "sales";
   const [rows, setRows] = useState([]);
+  const [rowsLoading, setRowsLoading] = useState(true);
   const [prods, setProds] = useState([]);
   const [parties, setParties] = useState([]);
   const [accts, setAccts] = useState([]);
@@ -47,11 +49,14 @@ export default function TradePage({ kind, staff = false, cashier = false }) {
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const saveKeyRef = useRef(null);
-  const load = () =>
-    api
+  const load = () => {
+    setRowsLoading(true);
+    return api
       .get(`/${kind}${!sale && showDel ? "?include=deleted" : ""}`)
       .then((r) => setRows(r.data))
-      .catch((e) => show(errMsg(e), true));
+      .catch((e) => show(errMsg(e), true))
+      .finally(() => setRowsLoading(false));
+  };
   useEffect(() => {
     load();
     api.get("/products?limit=500").then((r) => setProds(r.data.items));
@@ -322,14 +327,16 @@ export default function TradePage({ kind, staff = false, cashier = false }) {
             </tr>
           </thead>
           <tbody>
-            {!rows.length && (
+            {rowsLoading ? (
+              <SkeletonRows columns={heads.length} rows={6} />
+            ) : !rows.length ? (
               <tr>
                 <td className="td text-slate-500 text-center py-8" colSpan={8}>
                   No records yet.
                 </td>
               </tr>
-            )}
-            {rows.map((r) => (
+            ) : null}
+            {!rowsLoading && rows.map((r) => (
               <tr
                 key={r._id}
                 className={`hover:bg-slate-50 ${r.deleted ? "opacity-50 line-through" : ""}`}

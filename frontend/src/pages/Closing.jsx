@@ -4,6 +4,7 @@ import api, { errMsg } from "../api";
 import { rs, toMinor, ymd } from "../utils";
 import PageHeading from "../components/PageHeading";
 import { useToast } from "../components/DataPage";
+import { SkeletonPanel } from "../components/LoadingSkeleton";
 const L = [
   ["opening", "Opening cash balance", 1],
   ["cashSales", "+ Cash sales received"],
@@ -69,7 +70,7 @@ export default function Closing() {
                 <span>{rs(d[k])}</span>
               </div>
             ))
-          : "Loading…"}
+          : <SkeletonPanel rows={7} />}
         <div className="mt-3 space-y-2">
           <input
             className="input"

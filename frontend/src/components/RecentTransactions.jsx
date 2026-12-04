@@ -35,34 +35,10 @@ export default function RecentTransactions({
   const pageOffset = useRef(initialTransactions.length);
 
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    api
-      .get("/reports/transactions", {
-        params: { offset: 0, sort: "date" },
-      })
-      .then(({ data }) => {
-        if (!active) return;
-        pageOffset.current = Math.min(5, data.transactions.length);
-        setTransactions(
-          removeLinkedAccountDuplicates(data.transactions).slice(0, 5),
-        );
-        setHasMore(data.hasMore || data.transactions.length > 5);
-      })
-      .catch((e) => {
-        if (active) {
-          setTransactions(removeLinkedAccountDuplicates(initialTransactions));
-          setHasMore(initiallyHasMore);
-          setError(errMsg(e));
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+    setTransactions(removeLinkedAccountDuplicates(initialTransactions));
+    setHasMore(initiallyHasMore);
+    pageOffset.current = initialTransactions.length;
+  }, [initialTransactions, initiallyHasMore]);
 
   const loadMore = async () => {
     setLoading(true);

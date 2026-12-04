@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import api from "../api";
 import { rs, ymd } from "../utils";
 import BrandLogo from "../components/BrandLogo";
+import { SkeletonPanel } from "../components/LoadingSkeleton";
 export default function Invoice() {
   const { id } = useParams();
   const [s, setS] = useState(null);
@@ -11,7 +12,12 @@ export default function Invoice() {
     api.get(`/sales/${id}`).then((r) => setS(r.data));
     api.get("/settings").then((r) => setB(r.data));
   }, [id]);
-  if (!s) return <div className="p-6">Loading…</div>;
+  if (!s)
+    return (
+      <div className="document-card max-w-2xl mx-auto bg-white p-8 my-4 border">
+        <SkeletonPanel rows={8} />
+      </div>
+    );
   return (
     <div className="document-card max-w-2xl mx-auto bg-white p-8 my-4 border">
       <div className="no-print flex gap-2 mb-4">
