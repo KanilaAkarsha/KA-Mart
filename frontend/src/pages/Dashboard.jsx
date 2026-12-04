@@ -17,13 +17,11 @@ import { rs, presets } from "../utils";
 import LowStock from "../components/LowStock";
 import RecentTransactions from "../components/RecentTransactions";
 
-const Card = ({ t, v, hint }) => (
-  <div className="card metric-card flex flex-col justify-between">
-    <div className="text-xs text-slate-500">{t}</div>
-    <div className="text-lg sm:text-xl font-bold text-navy break-words">
-      {v}
-    </div>
-    {hint && <div className="text-xs text-slate-400">{hint}</div>}
+const Card = ({ t, v, hint, tone = "green" }) => (
+  <div className={`card metric-card metric-${tone} flex flex-col justify-between`}>
+    <div className="metric-label">{t}</div>
+    <div className="metric-value">{v}</div>
+    {hint && <div className="metric-hint">{hint}</div>}
   </div>
 );
 
@@ -142,34 +140,54 @@ export default function Dashboard() {
         !err && <div>Loading…</div>
       ) : (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">
-            <Card
-              t="Revenue (net sales)"
-              v={rs(d.revenue)}
-              hint="Billed, not cash"
-            />
-            <Card t="Cost of goods sold" v={rs(d.cogs)} />
-            <Card t="Gross profit" v={rs(d.grossProfit)} />
-            <Card t="Operating expenses" v={rs(d.opex)} />
-            <Card t="Net profit" v={rs(d.netProfit)} />
-            <Card t="Cash in hand" v={rs(d.cashBalance)} />
-            <Card t="Bank & other accounts" v={rs(d.bankBalance)} />
-            <Card
-              t="Inventory value (at cost)"
-              v={rs(d.inventoryValue)}
-              hint="Not profit"
-            />
-            <Card t="Owed to suppliers" v={rs(d.supplierOutstanding)} />
-            <Card t="Owed by customers" v={rs(d.customerOutstanding)} />
-            <Card
-              t="Products / low stock"
-              v={`${d.totalProducts} / ${d.lowStock.length}`}
-            />
-            <Card
-              t="Sales today / purchases today"
-              v={`${rs(d.salesToday)} / ${rs(d.purchasesToday)}`}
-            />
-          </div>
+          <section className="metric-section">
+            <header className="metric-section-heading">
+              <div>
+                <span>PERIOD SUMMARY</span>
+                <h2>Financial performance</h2>
+              </div>
+              <p>Sales, costs and profit for the selected dates</p>
+            </header>
+            <div className="metric-grid metric-grid-performance">
+              <Card t="Revenue · net sales" v={rs(d.revenue)} hint="Billed sales after returns" tone="blue" />
+              <Card t="Cost of goods sold" v={rs(d.cogs)} hint="Cost of products sold" tone="slate" />
+              <Card t="Gross profit" v={rs(d.grossProfit)} hint="Revenue less product cost" tone="green" />
+              <Card t="Operating expenses" v={rs(d.opex)} hint="Operating costs" tone="amber" />
+              <Card t="Net profit" v={rs(d.netProfit)} hint="After operating expenses" tone="navy" />
+            </div>
+          </section>
+
+          <section className="metric-section">
+            <header className="metric-section-heading">
+              <div>
+                <span>AVAILABLE FUNDS & CREDIT</span>
+                <h2>Cash and balances</h2>
+              </div>
+              <p>Money held and balances due to or from the business</p>
+            </header>
+            <div className="metric-grid metric-grid-balances">
+              <Card t="Cash in hand" v={rs(d.cashBalance)} tone="green" />
+              <Card t="Bank & other accounts" v={rs(d.bankBalance)} tone="blue" />
+              <Card t="Owed by customers" v={rs(d.customerOutstanding)} hint="Receivables" tone="teal" />
+              <Card t="Owed to suppliers" v={rs(d.supplierOutstanding)} hint="Payables" tone="amber" />
+            </div>
+          </section>
+
+          <section className="metric-section">
+            <header className="metric-section-heading">
+              <div>
+                <span>STOCK & TODAY</span>
+                <h2>Operations at a glance</h2>
+              </div>
+              <p>Inventory value is recorded at cost, not profit</p>
+            </header>
+            <div className="metric-grid metric-grid-operations">
+              <Card t="Inventory value" v={rs(d.inventoryValue)} hint="At recorded cost" tone="teal" />
+              <Card t="Products · low stock" v={`${d.totalProducts} · ${d.lowStock.length}`} hint="Total products / items to restock" tone="amber" />
+              <Card t="Sales today" v={rs(d.salesToday)} tone="green" />
+              <Card t="Purchases today" v={rs(d.purchasesToday)} tone="blue" />
+            </div>
+          </section>
           <section className="dashboard-charts-grid">
             <article className="dashboard-chart-card">
               <header className="chart-card-heading">

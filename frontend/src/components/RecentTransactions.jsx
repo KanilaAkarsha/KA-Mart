@@ -31,7 +31,7 @@ export default function RecentTransactions({
   const [hasMore, setHasMore] = useState(initiallyHasMore);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [sortBy, setSortBy] = useState("account");
+  const [sortBy, setSortBy] = useState("date");
   const pageOffset = useRef(initialTransactions.length);
 
   useEffect(() => {

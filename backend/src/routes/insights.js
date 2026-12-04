@@ -381,6 +381,7 @@ r.get(
       accounts: accts,
       products: prods,
       isStaff,
+      sortBy: "date",
     });
     const transactionList = transactionCandidates.slice(0, 5);
     res.json({
